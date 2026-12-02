@@ -1,0 +1,20 @@
+{
+  "name": "lifelogs",
+  "private": true,
+  "version": "0.0.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @lifelogs/shared build && pnpm --parallel -r dev",
+    "build": "pnpm --filter @lifelogs/shared build && pnpm --filter @lifelogs/api build",
+    "typecheck": "pnpm --filter @lifelogs/shared build && pnpm -r typecheck",
+    "test": "pnpm --filter @lifelogs/shared build && pnpm -r test",
+    "db:up": "docker compose up -d",
+    "db:migrate": "pnpm --filter @lifelogs/api db:migrate"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  },
+  "packageManager": "pnpm@9.15.9"
+}

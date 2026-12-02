@@ -1,0 +1,26 @@
+# Banco local de desenvolvimento. Porta 5433 no host (a 5432 já é de outro projeto),
+# publicada só em 127.0.0.1. Os testes usam o banco lifelogs_test neste mesmo container.
+# Credenciais só de desenvolvimento, sem segredo real.
+name: lifelogs
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: lifelogs-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lifelogs
+      POSTGRES_PASSWORD: lifelogs
+      POSTGRES_DB: lifelogs
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - lifelogs-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lifelogs -d lifelogs"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  lifelogs-pgdata:

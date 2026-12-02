@@ -1,0 +1,418 @@
+// LifeLogs · modelo de dados
+//
+// Nomes em português no Prisma; tabelas e colunas em snake_case no banco.
+// Todo DateTime que é instante usa `@db.Timestamptz(3)`, nunca `timestamp` sem fuso.
+// Dia do calendário do usuário (sem hora nem fuso) usa `@db.Date`: "terça, 3/12" é
+// do dia 3 onde quer que se olhe. Hora de parede é `Int` em minutos desde 00:00 local.
+// As regras (recorrência, pontos, ofensiva) moram em src/dominio/; os CHECKs da
+// migração são só a rede de segurança delas.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- conta
+
+model Usuario {
+  id              String    @id @default(uuid()) @db.Uuid
+  /// Sempre minúsculo e sem espaços (o domínio normaliza antes de gravar).
+  email           String    @unique
+  nome            String?
+  /// Hash da senha (algoritmo e parâmetros dentro do próprio texto, ex.: argon2id).
+  senhaHash       String    @map("senha_hash")
+  /// Trocar a senha revoga as sessões abertas antes deste instante.
+  senhaAlteradaEm DateTime? @map("senha_alterada_em") @db.Timestamptz(3)
+  /// Fuso IANA. Dia e hora de tudo do usuário são calculados nele.
+  fuso            String    @default("America/Sao_Paulo")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  atualizadoEm    DateTime  @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  sessoes      Sessao[]
+  projetos     Projeto[]
+  itens        ItemDeAgenda[]
+  habitos      Habito[]
+  pontos       RegistroDePontos[]
+  dispositivos DispositivoPush[]
+
+  @@map("usuarios")
+}
+
+/// Sessão do app (login por e-mail e senha). Guarda só o hash do refresh token.
+model Sessao {
+  id          String    @id @default(uuid()) @db.Uuid
+  usuarioId   String    @map("usuario_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash")
+  /// Rótulo do aparelho ("Pixel 8", "Chrome"), para a lista de sessões.
+  descricao   String?
+  criadaEm    DateTime  @default(now()) @map("criada_em") @db.Timestamptz(3)
+  expiraEm    DateTime  @map("expira_em") @db.Timestamptz(3)
+  ultimoUsoEm DateTime? @map("ultimo_uso_em") @db.Timestamptz(3)
+  revogadaEm  DateTime? @map("revogada_em") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("sessoes")
+}
+
+/// Aparelho que recebe push (Expo Push Service). O relógio da API decide pelo banco.
+model DispositivoPush {
+  id           String     @id @default(uuid()) @db.Uuid
+  usuarioId    String     @map("usuario_id") @db.Uuid
+  /// `ExponentPushToken[...]`. Um aparelho pertence a uma conta por vez.
+  token        String     @unique
+  plataforma   Plataforma
+  /// Falso quando o Expo responde `DeviceNotRegistered` ou o usuário sai.
+  ativo        Boolean    @default(true)
+  criadoEm     DateTime   @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime   @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, ativo])
+  @@map("dispositivos_push")
+}
+
+enum Plataforma {
+  android
+  ios
+
+  @@map("plataforma")
+}
+
+// ---------------------------------------------------------------- projetos
+
+model Projeto {
+  id           String    @id @default(uuid()) @db.Uuid
+  usuarioId    String    @map("usuario_id") @db.Uuid
+  nome         String
+  descricao    String?
+  ordem        Int       @default(0)
+  arquivadoEm  DateTime? @map("arquivado_em") @db.Timestamptz(3)
+  criadoPorIa  Boolean   @default(false) @map("criado_por_ia")
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  etapas  Etapa[]
+
+  @@index([usuarioId, arquivadoEm])
+  @@map("projetos")
+}
+
+/// Coluna do kanban. Projeto novo nasce com "A fazer · Fazendo · Feito" (regra do domínio).
+model Etapa {
+  id           String    @id @default(uuid()) @db.Uuid
+  projetoId    String    @map("projeto_id") @db.Uuid
+  nome         String
+  ordem        Int
+  arquivadaEm  DateTime? @map("arquivada_em") @db.Timestamptz(3)
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  projeto Projeto @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  cards   Card[]
+
+  @@index([projetoId, ordem])
+  @@map("etapas")
+}
+
+model Card {
+  id           String    @id @default(uuid()) @db.Uuid
+  etapaId      String    @map("etapa_id") @db.Uuid
+  titulo       String
+  /// Markdown.
+  descricao    String    @default("")
+  ordem        Int
+  concluidoEm  DateTime? @map("concluido_em") @db.Timestamptz(3)
+  arquivadoEm  DateTime? @map("arquivado_em") @db.Timestamptz(3)
+  criadoPorIa  Boolean   @default(false) @map("criado_por_ia")
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  etapa      Etapa          @relation(fields: [etapaId], references: [id], onDelete: Cascade)
+  documentos Documento[]
+  /// Itens da agenda ligados ao card ("trabalhar no card X na terça"). O vínculo
+  /// fica no item: um card pode ter várias atividades, um item aponta para um card.
+  itens      ItemDeAgenda[]
+
+  @@index([etapaId, ordem])
+  @@map("cards")
+}
+
+/// Só metadados: o arquivo mora no bucket S3-compatível, sob `chave`. Máx. 20 MB.
+/// PENDENTE: a cascata Projeto → Etapa → Card → Documento apaga só a linha. A exclusão
+/// física (de qualquer um desses) precisa apagar os objetos no S3 antes (ou numa fila).
+model Documento {
+  id           String   @id @default(uuid()) @db.Uuid
+  cardId       String   @map("card_id") @db.Uuid
+  nome         String
+  /// Tipo MIME (`image/png`, `application/pdf`).
+  tipo         String
+  tamanhoBytes Int      @map("tamanho_bytes")
+  chave        String   @unique
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId])
+  @@map("documentos")
+}
+
+// ---------------------------------------------------------------- agenda
+
+enum TipoDeItem {
+  evento
+  atividade
+
+  @@map("tipo_de_item")
+}
+
+enum Frequencia {
+  unica
+  diaria
+  semanal
+  /// Todo dia `dia_do_mes` (meses sem esse dia são pulados).
+  mensalDia    @map("mensal_dia")
+  /// A `semana_do_mes`-ésima (1..5, ou -1 = última) `dia_da_semana_do_mes` do mês.
+  mensalSemana @map("mensal_semana")
+
+  @@map("frequencia")
+}
+
+/// Evento (início/fim ou dia inteiro, recebe check-in) ou atividade (dia, hora
+/// opcional, recebe conclusão). Uma série é UMA linha: a regra fica nas colunas e as
+/// ocorrências se calculam na leitura, no fuso atual do usuário, pela hora de parede
+/// (`expandirOcorrencias`, em src/dominio/agenda). Nada de uma linha por ocorrência.
+model ItemDeAgenda {
+  id             String     @id @default(uuid()) @db.Uuid
+  usuarioId      String     @map("usuario_id") @db.Uuid
+  tipo           TipoDeItem
+  titulo         String
+  /// Markdown.
+  descricao      String     @default("")
+  /// Dia do item; numa série, o dia da primeira ocorrência.
+  data           DateTime   @db.Date
+  /// Minutos desde 00:00 local. Nulo: evento de dia inteiro / atividade sem hora.
+  horaInicio     Int?       @map("hora_inicio")
+  /// Só evento com hora. Pode passar da meia-noite; numa série, no máximo 24 h.
+  duracaoMinutos Int?       @map("duracao_minutos")
+  /// Só evento de dia inteiro: quantos dias ocupa (série: sempre 1).
+  duracaoDias    Int        @default(1) @map("duracao_dias")
+
+  frequencia       Frequencia @default(unica)
+  /// A cada N dias / semanas / meses.
+  intervalo        Int        @default(1)
+  /// Semanal: 0 = domingo … 6 = sábado. Semanas de segunda a domingo.
+  diasDaSemana     Int[]      @default([]) @map("dias_da_semana")
+  diaDoMes         Int?       @map("dia_do_mes")
+  semanaDoMes      Int?       @map("semana_do_mes")
+  diaDaSemanaDoMes Int?       @map("dia_da_semana_do_mes")
+  /// Fim da série: os dois nulos = nunca. No máximo um preenchido.
+  repetirAte       DateTime?  @map("repetir_ate") @db.Date
+  repetirVezes     Int?       @map("repetir_vezes")
+
+  cardId       String?  @map("card_id") @db.Uuid
+  criadoPorIa  Boolean  @default(false) @map("criado_por_ia")
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  usuario   Usuario                @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  card      Card?                  @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  excecoes  ExcecaoDeOcorrencia[]
+  registros RegistroDeOcorrencia[]
+  /// Vários hábitos por item, cada um com a sua dificuldade (decisão do usuário, 2026-12-02).
+  vinculos  Vinculo[]
+
+  @@index([usuarioId, data])
+  @@index([usuarioId, frequencia, repetirAte])
+  @@index([cardId])
+  @@map("itens_de_agenda")
+}
+
+/// Uma ocorrência de série que saiu da regra: cancelada, movida ou com texto próprio.
+/// Identificada pelo dia que a regra dá (`data_original`), que nunca muda.
+model ExcecaoDeOcorrencia {
+  id                 String    @id @default(uuid()) @db.Uuid
+  itemId             String    @map("item_id") @db.Uuid
+  dataOriginal       DateTime  @map("data_original") @db.Date
+  cancelada          Boolean   @default(false)
+  /// Movida: com `nova_data`, os três campos `nova_*` valem juntos (hora nula = dia
+  /// inteiro / sem hora). Sem `nova_data`, o horário é o da série.
+  novaData           DateTime? @map("nova_data") @db.Date
+  novaHoraInicio     Int?      @map("nova_hora_inicio")
+  novaDuracaoMinutos Int?      @map("nova_duracao_minutos")
+  /// Texto só desta ocorrência. Nulo = o da série.
+  titulo             String?
+  descricao          String?
+  criadoEm           DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  item ItemDeAgenda @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, dataOriginal])
+  /// "Ocorrências movidas para dentro da janela": sempre por item.
+  @@index([itemId, novaData])
+  @@map("excecoes_de_ocorrencia")
+}
+
+enum ResultadoDaOcorrencia {
+  /// Atividade concluída.
+  concluida
+  /// Evento: check-in "fui".
+  fui
+  /// Evento: check-in "não fui". Só não pontua.
+  naoFui    @map("nao_fui")
+
+  @@map("resultado_da_ocorrencia")
+}
+
+/// O que aconteceu numa ocorrência. Sem linha: atividade passada = "faltou";
+/// evento passado = "sem registro". Desfazer apaga a linha; os pontos dela vão junto
+/// (CASCADE), salvo os que o domínio desligou antes (ver `RegistroDePontos.desfeitoEm`).
+model RegistroDeOcorrencia {
+  id              String                @id @default(uuid()) @db.Uuid
+  itemId          String                @map("item_id") @db.Uuid
+  /// A `data_original` da ocorrência (item único: a própria `data`).
+  dataOcorrencia  DateTime              @map("data_ocorrencia") @db.Date
+  resultado       ResultadoDaOcorrencia
+  registradoEm    DateTime              @default(now()) @map("registrado_em") @db.Timestamptz(3)
+  registradoPorIa Boolean               @default(false) @map("registrado_por_ia")
+
+  item   ItemDeAgenda       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  /// Um por hábito vinculado.
+  pontos RegistroDePontos[]
+
+  @@unique([itemId, dataOcorrencia])
+  @@map("registros_de_ocorrencia")
+}
+
+// ---------------------------------------------------------------- hábitos
+
+enum Dificuldade {
+  facil
+  media
+  dificil
+
+  @@map("dificuldade")
+}
+
+enum OrigemDosPontos {
+  ocorrencia
+  avulso
+
+  @@map("origem_dos_pontos")
+}
+
+model Habito {
+  id           String    @id @default(uuid()) @db.Uuid
+  usuarioId    String    @map("usuario_id") @db.Uuid
+  nome         String
+  icone        String?
+  cor          String?
+  /// 0 = domingo … 6 = sábado. Dia fora daqui não quebra a ofensiva.
+  diasAtivos   Int[]     @default([0, 1, 2, 3, 4, 5, 6]) @map("dias_ativos")
+  metaDiaria   Int       @default(4) @map("meta_diaria")
+  ordem        Int       @default(0)
+  arquivadoEm  DateTime? @map("arquivado_em") @db.Timestamptz(3)
+  criadoPorIa  Boolean   @default(false) @map("criado_por_ia")
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  usuario  Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  vinculos Vinculo[]
+  pontos   RegistroDePontos[]
+  versoes  VersaoDoHabito[]
+
+  @@index([usuarioId, arquivadoEm])
+  @@map("habitos")
+}
+
+/// A configuração do hábito a partir de um dia local: meta, dias ativos e arquivamento.
+/// Cada dia da ofensiva usa a versão vigente nele (a última com `vigente_desde` ≤ dia;
+/// antes da primeira, a primeira): mudar a configuração ou desarquivar nunca reescreve o
+/// passado (decisão do tech lead, 2026-12-02). Várias mudanças no mesmo dia viram uma
+/// versão só. `habitos.meta_diaria`, `dias_ativos` e `arquivado_em` são a configuração
+/// atual, gravada junto (ver `planejarVersaoDoHabito` em src/dominio/habitos).
+model VersaoDoHabito {
+  habitoId     String   @map("habito_id") @db.Uuid
+  vigenteDesde DateTime @map("vigente_desde") @db.Date
+  metaDiaria   Int      @map("meta_diaria")
+  /// 0 = domingo … 6 = sábado. Nunca vazio (CHECK).
+  diasAtivos   Int[]    @map("dias_ativos")
+  /// Arquivado a partir deste dia: nele, o hábito só conta se teve registro; depois, é neutro.
+  arquivado    Boolean  @default(false)
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  habito Habito @relation(fields: [habitoId], references: [id], onDelete: Cascade)
+
+  @@id([habitoId, vigenteDesde])
+  @@map("versoes_de_habito")
+}
+
+/// Liga um item (ou a série inteira, que é o mesmo item) a um hábito. Um item pode ter
+/// vários hábitos, cada um com a sua dificuldade; o mesmo hábito, uma vez só.
+model Vinculo {
+  id           String      @id @default(uuid()) @db.Uuid
+  habitoId     String      @map("habito_id") @db.Uuid
+  itemId       String      @map("item_id") @db.Uuid
+  dificuldade  Dificuldade
+  criadoEm     DateTime    @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime    @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  habito Habito       @relation(fields: [habitoId], references: [id], onDelete: Cascade)
+  item   ItemDeAgenda @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, habitoId])
+  @@index([habitoId])
+  @@map("vinculos")
+}
+
+/// "Ganhei N pontos no hábito H no dia D." Pontos e dificuldade são os do momento:
+/// mudar o vínculo depois não reescreve o histórico.
+///
+/// Ligação com a ocorrência: apagar o registro de ocorrência apaga os pontos (CASCADE).
+/// O domínio desliga antes (referência nula) os pontos que devem ficar:
+/// - item excluído: os pontos ficam no histórico, com `desfeito_em` nulo;
+/// - desfeito com o dia já congelado (mais antigo que ontem) e que contava para a
+///   ofensiva: a linha fica com `desfeito_em`, sai do histórico de pontos e continua
+///   na ofensiva, na meta do dia e nos recordes daquele dia (o passado não muda).
+/// Ver `planejarDesfazerPontos` em src/dominio/habitos/pontuacao.ts.
+model RegistroDePontos {
+  id                     String          @id @default(uuid()) @db.Uuid
+  usuarioId              String          @map("usuario_id") @db.Uuid
+  habitoId               String          @map("habito_id") @db.Uuid
+  origem                 OrigemDosPontos
+  registroDeOcorrenciaId String?         @map("registro_de_ocorrencia_id") @db.Uuid
+  dificuldade            Dificuldade
+  pontos                 Int
+  /// Dia local do usuário: o da ocorrência, ou o escolhido no avulso.
+  data                   DateTime        @db.Date
+  /// Avulso: o que foi feito ("corri 30 min"). Ocorrência: o título do item na hora.
+  descricao              String?
+  /// Registro de hoje ou de ontem (no fuso, na hora de gravar) conta para ofensiva e
+  /// recordes; de antes de ontem, só para o histórico de pontos. Decidido na gravação
+  /// (`contaParaOfensiva`) e nunca recalculado. Sem padrão: quem grava decide.
+  contaParaOfensiva      Boolean         @map("conta_para_ofensiva")
+  /// Desfeito com o dia já congelado: fora do histórico de pontos, dentro da ofensiva.
+  /// Só existe em linha que conta para a ofensiva e não aponta para registro (CHECKs).
+  desfeitoEm             DateTime?       @map("desfeito_em") @db.Timestamptz(3)
+  criadoPorIa            Boolean         @default(false) @map("criado_por_ia")
+  criadoEm               DateTime        @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  usuario              Usuario               @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  /// Hábito não se exclui na v1 (arquiva-se): o histórico de pontos segura a exclusão.
+  habito               Habito                @relation(fields: [habitoId], references: [id], onDelete: Restrict)
+  registroDeOcorrencia RegistroDeOcorrencia? @relation(fields: [registroDeOcorrenciaId], references: [id], onDelete: Cascade)
+
+  /// Um registro de ocorrência gera no máximo uma linha por hábito.
+  @@unique([registroDeOcorrenciaId, habitoId])
+  @@index([usuarioId, data])
+  @@index([habitoId, data])
+  @@map("registros_de_pontos")
+}
