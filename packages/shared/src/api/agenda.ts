@@ -306,6 +306,20 @@ export const agendaMonthResponseSchema = z.object({
   days: z.array(z.object({ date: dateSchema, marker: monthMarkerSchema, count: z.number().int() })),
 });
 
+/** Período da agenda (`agendaDoPeriodo`, usado pelo MCP `list_agenda`): no máximo 62 dias. */
+export const MAX_DIAS_DO_PERIODO_DA_AGENDA = 62;
+
+export const agendaRangeQuerySchema = z.object({ from: dateSchema, to: dateSchema });
+
+export const agendaRangeResponseSchema = z.object({
+  from: dateSchema,
+  to: dateSchema,
+  today: dateSchema,
+  timezone: z.string(),
+  /** Todos os dias do período, em ordem; cada um com as ocorrências que o tocam. */
+  days: z.array(z.object({ date: dateSchema, items: z.array(occurrenceSchema) })),
+});
+
 export type ItemType = z.infer<typeof itemTypeSchema>;
 export type Recurrence = z.infer<typeof recurrenceSchema>;
 export type ItemLink = z.infer<typeof itemLinkSchema>;
@@ -326,3 +340,5 @@ export type TodayResponse = z.infer<typeof todayResponseSchema>;
 export type DayResponse = z.infer<typeof dayResponseSchema>;
 export type MonthMarker = z.infer<typeof monthMarkerSchema>;
 export type AgendaMonthResponse = z.infer<typeof agendaMonthResponseSchema>;
+export type AgendaRangeQuery = z.infer<typeof agendaRangeQuerySchema>;
+export type AgendaRangeResponse = z.infer<typeof agendaRangeResponseSchema>;

@@ -226,6 +226,58 @@ export const streakCalendarResponseSchema = z.object({
   }),
 });
 
+/* ---------------------------------------------------------- histórico no período */
+
+/** Histórico (`historicoDosHabitos`, usado pelo MCP `get_habit_history`): até 366 dias. */
+export const MAX_DIAS_DO_HISTORICO = 366;
+
+/** Sem `habitId` = geral (todos os hábitos, inclusive arquivados nos dias em que valiam). */
+export const habitHistoryQuerySchema = z.object({
+  habitId: idSchema.optional(),
+  from: dateSchema,
+  to: dateSchema,
+});
+
+export const habitHistoryResponseSchema = z.object({
+  scope: z.enum(["habit", "general"]),
+  habitId: idSchema.nullable(),
+  habitName: z.string().nullable(),
+  from: dateSchema,
+  to: dateSchema,
+  today: dateSchema,
+  timezone: z.string(),
+  days: z.array(
+    z.object({
+      date: dateSchema,
+      state: dayStateSchema,
+      /** Pontos do histórico no dia (geral: soma de todos os hábitos). */
+      points: z.number().int(),
+      /** Meta vigente no dia (só escopo `habit`). */
+      goal: z.number().int().nullable(),
+      kept: z.boolean(),
+      metGoal: z.boolean(),
+    }),
+  ),
+  totals: z.object({
+    points: z.number().int(),
+    daysKept: z.number().int(),
+    daysWithGoal: z.number().int(),
+  }),
+  currentStreak: currentStreakSchema.extend({
+    start: dateSchema.nullable(),
+    end: dateSchema.nullable(),
+  }),
+  /** Recordes de toda a história até hoje (não só do período). */
+  records: z.object({
+    longestStreak: sequenceSchema.nullable(),
+    bestWeek: z
+      .object({ weekStart: dateSchema, activeDays: z.number().int(), daysWithGoal: z.number().int() })
+      .nullable(),
+  }),
+});
+
+export type HabitHistoryQuery = z.infer<typeof habitHistoryQuerySchema>;
+export type HabitHistoryResponse = z.infer<typeof habitHistoryResponseSchema>;
 export type DayState = z.infer<typeof dayStateSchema>;
 export type WeekSummary = z.infer<typeof weekSummarySchema>;
 export type Habit = z.infer<typeof habitSchema>;

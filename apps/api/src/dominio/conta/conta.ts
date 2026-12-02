@@ -234,6 +234,34 @@ export async function autenticar(accessToken: string, agora: Date): Promise<Cont
   return { usuarioId: sessao.usuarioId, fuso: sessao.usuario.fuso, agora, sessaoId: conteudo.sid, porIa: false };
 }
 
+/**
+ * Quem um agente (MCP) representa, enquanto não há OAuth: a conta única do LifeLogs.
+ * Nenhuma conta → recusa (o usuário cria no app). Uma → ela. Mais de uma (só em dev ou
+ * teste) → a do e-mail de cadastro (`SIGNUP_EMAIL`), senão recusa. O contexto sai com
+ * `porIa: true`: tudo que o agente cria ou registra leva a marca "criado por IA".
+ */
+export async function contextoDoAgente(pedido: {
+  agora: Date;
+  emailDaConta?: string | undefined;
+}): Promise<ContextoDoUsuario> {
+  const campos = { id: true, fuso: true } as const;
+  const contas = await prisma.usuario.findMany({ select: campos, take: 2 });
+  if (contas.length === 0) {
+    throw regraViolada("Ainda não há conta no LifeLogs: crie a conta no app antes de usar o agente.");
+  }
+  let conta = contas.length === 1 ? contas[0]! : null;
+  if (conta === null) {
+    const email = pedido.emailDaConta ? normalizarEmail(pedido.emailDaConta) : null;
+    conta = email ? await prisma.usuario.findUnique({ where: { email }, select: campos }) : null;
+    if (conta === null) {
+      throw regraViolada(
+        "Há mais de uma conta neste LifeLogs e nenhuma é a de SIGNUP_EMAIL: não sei qual usar.",
+      );
+    }
+  }
+  return { usuarioId: conta.id, fuso: conta.fuso, agora: pedido.agora, sessaoId: null, porIa: true };
+}
+
 export async function perfil(ctx: ContextoDoUsuario): Promise<MeResponse> {
   const u = await prisma.usuario.findUniqueOrThrow({ where: { id: ctx.usuarioId } });
   return { ...usuarioParaApi(u), today: hojeDoUsuario(ctx.agora, u.fuso) };

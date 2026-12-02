@@ -1,13 +1,24 @@
-import type { AgendaMonthResponse, DayResponse, MonthMarker, TodayResponse } from "@lifelogs/shared";
+import {
+  type AgendaMonthResponse,
+  type AgendaRangeResponse,
+  type DayResponse,
+  MAX_DIAS_DO_PERIODO_DA_AGENDA,
+  type MonthMarker,
+  type Occurrence,
+  type TodayResponse,
+} from "@lifelogs/shared";
+import { naoEncontrado, regraViolada } from "../../lib/erros.js";
 import { prisma } from "../../lib/prisma.js";
+import { paraData } from "../banco/index.js";
 import type { ContextoDoUsuario } from "../conta/contexto.js";
-import { type DataCivil, somarDias } from "../datas/index.js";
+import { type DataCivil, diasEntre, somarDias } from "../datas/index.js";
 import { diasDoMes, mesDe } from "../habitos/calendario.js";
 import { calendarioGeral, ofensivaAtual } from "../habitos/ofensiva.js";
 import { hojeDoUsuario } from "../habitos/pontuacao.js";
 import { carregarHabitos, ordenarHabitos, resumoDoHabito } from "../habitos/repositorio.js";
-import { ocorrenciaParaApi } from "./api.js";
-import { type OcorrenciaLida, ocorrenciasNaJanela } from "./repositorio.js";
+import { excecaoDoBanco, itemDoBanco, ocorrenciaParaApi } from "./api.js";
+import { dataEfetiva, expandirOcorrencias } from "./ocorrencias.js";
+import { INCLUIR_NO_ITEM, type OcorrenciaLida, ocorrenciasNaJanela } from "./repositorio.js";
 import { statusDaOcorrencia } from "./status.js";
 
 /**
@@ -118,4 +129,70 @@ export async function agendaDoMes(ctx: ContextoDoUsuario, mes?: string): Promise
       return { date: dia, marker, count: doDia.length };
     }),
   };
+}
+
+/**
+ * Agenda de um período (MCP `list_agenda`): cada dia de `[de, ate]` com as ocorrências
+ * que o tocam, com o status de cada uma (o mesmo de `GET /agenda/day`). No máximo
+ * `MAX_DIAS_DO_PERIODO_DA_AGENDA` dias.
+ */
+export async function agendaDoPeriodo(
+  ctx: ContextoDoUsuario,
+  de: DataCivil,
+  ate: DataCivil,
+): Promise<AgendaRangeResponse> {
+  if (ate < de) throw regraViolada("O fim do período vem antes do início.");
+  const dias = diasEntre(de, ate) + 1;
+  if (dias > MAX_DIAS_DO_PERIODO_DA_AGENDA) {
+    throw regraViolada(
+      `Período de ${dias} dias: o máximo é ${MAX_DIAS_DO_PERIODO_DA_AGENDA}. Divida em partes menores.`,
+    );
+  }
+  const hoje = hojeDoUsuario(ctx.agora, ctx.fuso);
+  const ocorrencias = await ocorrenciasNaJanela(prisma, ctx, de, ate);
+  return {
+    from: de,
+    to: ate,
+    today: hoje,
+    timezone: ctx.fuso,
+    days: Array.from({ length: dias }, (_, i) => {
+      const dia = somarDias(de, i);
+      return {
+        date: dia,
+        items: ocorrencias
+          .filter((o) => toca(o, dia))
+          .map((o) => ocorrenciaParaApi(o.ocorrencia, o.linha, o.registro, hoje)),
+      };
+    }),
+  };
+}
+
+/**
+ * Uma ocorrência do item, pela data original (MCP: conferir o título antes de excluir).
+ * 404 se o item não é do usuário ou se a ocorrência não existe (fora da regra ou cancelada).
+ */
+export async function lerOcorrencia(
+  ctx: ContextoDoUsuario,
+  itemId: string,
+  dataOriginal: DataCivil,
+): Promise<Occurrence> {
+  const hoje = hojeDoUsuario(ctx.agora, ctx.fuso);
+  const linha = await prisma.itemDeAgenda.findFirst({
+    where: { id: itemId, usuarioId: ctx.usuarioId },
+    include: INCLUIR_NO_ITEM,
+  });
+  if (!linha) throw naoEncontrado("Item não encontrado.");
+  const item = itemDoBanco(linha);
+  const excecoes = linha.excecoes.map(excecaoDoBanco);
+  const data = dataEfetiva(item, excecoes, dataOriginal);
+  const ocorrencia =
+    data === null
+      ? undefined
+      : expandirOcorrencias(item, excecoes, data, data, ctx.fuso).find((o) => o.dataOriginal === dataOriginal);
+  if (!ocorrencia) throw naoEncontrado("Ocorrência não encontrada neste item.");
+  const registro = await prisma.registroDeOcorrencia.findUnique({
+    where: { itemId_dataOcorrencia: { itemId, dataOcorrencia: paraData(dataOriginal) } },
+    select: { resultado: true, registradoEm: true, registradoPorIa: true },
+  });
+  return ocorrenciaParaApi(ocorrencia, linha, registro, hoje);
 }

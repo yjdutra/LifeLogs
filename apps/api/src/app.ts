@@ -155,6 +155,8 @@ export async function buildApp(opcoes: OpcoesDoApp = {}): Promise<FastifyInstanc
     hostsPermitidos: hosts,
     origensPermitidas: hosts,
     token: opcoes.mcpToken ?? env.MCP_TOKEN,
+    relogio,
+    emailDaConta: emailDeCadastro,
   });
 
   return app;

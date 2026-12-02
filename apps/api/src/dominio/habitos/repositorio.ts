@@ -1,30 +1,35 @@
-import type {
-  CreateEntryRequest,
-  CreateHabitRequest,
-  Difficulty,
-  Entry,
-  EntryResponse,
-  Habit,
-  HabitDetailResponse,
-  HabitListResponse,
-  StreakCalendarResponse,
-  UpdateEntryRequest,
-  UpdateHabitRequest,
+import {
+  type CreateEntryRequest,
+  type CreateHabitRequest,
+  type Difficulty,
+  type Entry,
+  type EntryResponse,
+  type Habit,
+  type HabitDetailResponse,
+  type HabitHistoryResponse,
+  type HabitListResponse,
+  MAX_DIAS_DO_HISTORICO,
+  type StreakCalendarResponse,
+  type UpdateEntryRequest,
+  type UpdateHabitRequest,
 } from "@lifelogs/shared";
 import { naoEncontrado, regraViolada } from "../../lib/erros.js";
 import { prisma } from "../../lib/prisma.js";
 import { deData, emTransacao, paraData, travar, type Tx } from "../banco/index.js";
 import type { ContextoDoUsuario } from "../conta/contexto.js";
-import { type DataCivil, dataLocal, diaDaSemana } from "../datas/index.js";
-import { calendarioDoMes, mesDe, semanaNaApi } from "./calendario.js";
+import { type DataCivil, dataLocal, diaDaSemana, diasEntre, somarDias } from "../datas/index.js";
+import { calendarioDoMes, estadoNaApi, mesDe, semanaNaApi } from "./calendario.js";
 import {
   type Calendario,
   calendarioDoHabito,
   calendarioGeral,
   type HabitoParaOfensiva,
+  maiorOfensiva,
+  melhorSemana,
   ofensivaAtual,
   planejarVersaoDoHabito,
   type PlanoDeVersao,
+  sequenciaAtual,
   versaoInicial,
   versaoVigente,
   type VersaoDoHabito,
@@ -259,6 +264,77 @@ export async function ofensivaGeralNoMes(ctx: ContextoDoUsuario, mes?: string): 
   const todos = await carregarHabitos(prisma, ctx.usuarioId, ctx.fuso);
   const cal = calendarioGeral(todos.map((h) => h.paraOfensiva));
   return { scope: "general", habitId: null, ...calendarioDoMes(cal, mes ?? mesDe(hoje), hoje, null) };
+}
+
+/**
+ * Histórico de um período (MCP `get_habit_history`): por dia, pontos, estado, ofensiva
+ * mantida e meta batida; totais do período; ofensiva atual e recordes de toda a história.
+ * Com `habitoId`, o hábito (meta vigente em cada dia); sem, o geral (pontos somados, dia
+ * mantido com 1 registro em qualquer hábito ativo, meta = todos os ativos bateram).
+ */
+export async function historicoDosHabitos(
+  ctx: ContextoDoUsuario,
+  pedido: { habitoId?: string | undefined; de: DataCivil; ate: DataCivil },
+): Promise<HabitHistoryResponse> {
+  const { habitoId, de, ate } = pedido;
+  if (ate < de) throw regraViolada("O fim do período vem antes do início.");
+  const total = diasEntre(de, ate) + 1;
+  if (total > MAX_DIAS_DO_HISTORICO) {
+    throw regraViolada(`Período de ${total} dias: o máximo é ${MAX_DIAS_DO_HISTORICO}.`);
+  }
+  const hoje = hojeDoUsuario(ctx.agora, ctx.fuso);
+  const todos = habitoId
+    ? [await carregarUm(prisma, ctx, habitoId)]
+    : await carregarHabitos(prisma, ctx.usuarioId, ctx.fuso);
+  const um = habitoId ? todos[0]! : null;
+  const cal = um ? um.cal : calendarioGeral(todos.map((h) => h.paraOfensiva));
+  const pontosDoDia = (d: DataCivil) => todos.reduce((s, h) => s + (h.historico.get(d) ?? 0), 0);
+
+  const dias = Array.from({ length: total }, (_, i) => {
+    const date = somarDias(de, i);
+    const d = cal.dia(date);
+    const passouOuHoje = date <= hoje;
+    return {
+      date,
+      state: estadoNaApi(cal, date, hoje),
+      points: pontosDoDia(date),
+      goal: um ? versaoVigente(um.versoes, date).metaDiaria : null,
+      kept: passouOuHoje && d.manteve,
+      metGoal: passouOuHoje && d.manteve && d.bateuMeta,
+    };
+  });
+  const atual = ofensivaAtual(cal, hoje);
+  const sequencia = sequenciaAtual(cal, hoje);
+  const recorde = maiorOfensiva(cal, hoje);
+  const melhor = melhorSemana(cal, hoje);
+  return {
+    scope: um ? "habit" : "general",
+    habitId: um ? um.linha.id : null,
+    habitName: um ? um.linha.nome : null,
+    from: de,
+    to: ate,
+    today: hoje,
+    timezone: ctx.fuso,
+    days: dias,
+    totals: {
+      points: dias.reduce((s, d) => s + d.points, 0),
+      daysKept: dias.filter((d) => d.kept).length,
+      daysWithGoal: dias.filter((d) => d.metGoal).length,
+    },
+    currentStreak: {
+      days: atual.dias,
+      keptToday: atual.hojeFeito,
+      atRisk: atual.emRisco,
+      start: sequencia?.inicio ?? null,
+      end: sequencia?.fim ?? null,
+    },
+    records: {
+      longestStreak: recorde ? { days: recorde.dias, start: recorde.inicio, end: recorde.fim } : null,
+      bestWeek: melhor
+        ? { weekStart: melhor.segunda, activeDays: melhor.diasAtivos, daysWithGoal: melhor.diasComMeta }
+        : null,
+    },
+  };
 }
 
 /* ---------------------------------------------------------------- escrita */
@@ -511,4 +587,17 @@ export async function desfazerAvulso(
     }
     return { habit: resumoDoHabito(await carregarUm(tx, ctx, habitoId), hoje) };
   });
+}
+
+/** Desfazer o avulso só pelo id do registro (MCP `undo_habit_log`): acha o hábito e desfaz. */
+export async function desfazerAvulsoPorId(
+  ctx: ContextoDoUsuario,
+  entradaId: string,
+): Promise<{ habit: Habit; entry: Entry }> {
+  const p = await prisma.registroDePontos.findFirst({
+    where: { id: entradaId, usuarioId: ctx.usuarioId, desfeitoEm: null },
+  });
+  if (!p) throw naoEncontrado("Registro não encontrado.");
+  const { habit } = await desfazerAvulso(ctx, p.habitoId, entradaId);
+  return { habit, entry: entradaParaApi(p) };
 }

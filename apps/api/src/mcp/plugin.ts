@@ -22,6 +22,10 @@ export interface OpcoesDoMcp {
    * Sem ela, o /mcp fica aberto (só dev/test; em produção o env a exige).
    */
   token?: string;
+  /** Relógio das ferramentas (testes controlam). Padrão: o do sistema. */
+  relogio?: () => Date;
+  /** `SIGNUP_EMAIL`: qual conta o agente usa se houver mais de uma (dev/teste). */
+  emailDaConta?: string | undefined;
 }
 
 /** Erro no formato JSON-RPC, o que um cliente MCP entende (o REST usa `CorpoDeErro`). */
@@ -112,6 +116,7 @@ export async function rotasDoMcp(app: FastifyInstance, opcoes: OpcoesDoMcp = {})
   const normalizar = (lista: readonly string[]) => new Set(lista.map((h) => h.toLowerCase()));
   const hosts = normalizar(opcoes.hostsPermitidos ?? HOSTS_LOCAIS);
   const origens = normalizar(opcoes.origensPermitidas ?? opcoes.hostsPermitidos ?? HOSTS_LOCAIS);
+  const relogio = opcoes.relogio ?? (() => new Date());
   // onRequest roda antes do parse do corpo: Host ruim ou pedido sem chave nem chega a
   // ser lido. Ordem: Host/Origin (403), depois a chave (401).
   app.addHook("onRequest", protecaoDeRebinding(hosts, origens));
@@ -128,7 +133,7 @@ export async function rotasDoMcp(app: FastifyInstance, opcoes: OpcoesDoMcp = {})
   });
 
   app.post("/mcp", async (request, reply) => {
-    const servidor = criarServidorMcp();
+    const servidor = criarServidorMcp({ relogio, emailDaConta: opcoes.emailDaConta, log: request.log });
     const transporte = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       // Resposta em JSON simples em vez de SSE: sem estado não há o que transmitir.
