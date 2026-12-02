@@ -23,7 +23,8 @@ model Usuario {
   /// Sempre minúsculo e sem espaços (o domínio normaliza antes de gravar).
   email           String    @unique
   nome            String?
-  /// Hash da senha (algoritmo e parâmetros dentro do próprio texto, ex.: argon2id).
+  /// Hash da senha com algoritmo e parâmetros no próprio texto: `scrypt$N$r$p$sal$hash`
+  /// (ver src/dominio/conta/senha.ts).
   senhaHash       String    @map("senha_hash")
   /// Trocar a senha revoga as sessões abertas antes deste instante.
   senhaAlteradaEm DateTime? @map("senha_alterada_em") @db.Timestamptz(3)
@@ -42,7 +43,9 @@ model Usuario {
   @@map("usuarios")
 }
 
-/// Sessão do app (login por e-mail e senha). Guarda só o hash do refresh token.
+/// Sessão do app (login por e-mail e senha), uma por aparelho. Guarda só o hash
+/// (SHA-256) do refresh token ATUAL; a cada renovação o token troca e o antigo vai
+/// para `tokens_de_sessao_usados`. `expira_em` anda a cada renovação (90 dias).
 model Sessao {
   id          String    @id @default(uuid()) @db.Uuid
   usuarioId   String    @map("usuario_id") @db.Uuid
@@ -54,10 +57,24 @@ model Sessao {
   ultimoUsoEm DateTime? @map("ultimo_uso_em") @db.Timestamptz(3)
   revogadaEm  DateTime? @map("revogada_em") @db.Timestamptz(3)
 
-  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  usuario      Usuario              @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tokensUsados TokenDeSessaoUsado[]
 
   @@index([usuarioId])
   @@map("sessoes")
+}
+
+/// Refresh token já trocado (rotação). Se ele voltar, alguém tem uma cópia: a sessão
+/// inteira é revogada. Linhas mais velhas que a vida de um token (90 dias) são podadas.
+model TokenDeSessaoUsado {
+  tokenHash String   @id @map("token_hash")
+  sessaoId  String   @map("sessao_id") @db.Uuid
+  usadoEm   DateTime @default(now()) @map("usado_em") @db.Timestamptz(3)
+
+  sessao Sessao @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+
+  @@index([sessaoId, usadoEm])
+  @@map("tokens_de_sessao_usados")
 }
 
 /// Aparelho que recebe push (Expo Push Service). O relógio da API decide pelo banco.

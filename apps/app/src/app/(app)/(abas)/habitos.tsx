@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
+import { useArquivados } from "@/api/leituras";
 import { CardHabito } from "@/componentes/Habitos";
 import { CardOfensiva } from "@/componentes/CardOfensiva";
 import { EstadoVazio } from "@/componentes/EstadoVazio";
@@ -15,6 +16,7 @@ import { Texto } from "@/ui/Texto";
 
 export default function Habitos() {
   const { dados, habito } = useDados();
+  const arquivados = useArquivados().data ?? 0;
   const [avulsoDe, setAvulsoDe] = useState<string | null>(null);
   const [formulario, setFormulario] = useState(false);
   // Ativos hoje primeiro, depois os de folga; dentro de cada grupo, a ordem de criação.
@@ -24,11 +26,11 @@ export default function Habitos() {
   return (
     <Tela
       titulo="Hábitos"
-      direita={<Botao texto="Novo" variante="texto" desabilitado dica="O modal Novo hábito chega com a API" />}
+      direita={<Botao texto="Novo" variante="texto" aoTocar={() => router.push("/habito/novo")} />}
       sobreposto={<FAB rotulo="Registrar algo avulso" aoTocar={() => setFormulario(true)} />}
     >
       {dados.habitos.length === 0 ? (
-        <EstadoVazio titulo="Crie seu primeiro hábito" acao={{ texto: "Criar hábito", desabilitado: true }}>
+        <EstadoVazio titulo="Crie seu primeiro hábito" acao={{ texto: "Criar hábito", aoTocar: () => router.push("/habito/novo") }}>
           <View style={{ gap: espaco[1] }}>
             {[
               "Fácil 1 · Média 2 · Difícil 3",
@@ -61,7 +63,8 @@ export default function Habitos() {
               aoRegistrar={() => setAvulsoDe(h.id)}
             />
           ))}
-          <Botao texto="Arquivados (0)" variante="texto" desabilitado />
+          {/* A lista de arquivados (e o desarquivar) ainda não tem tela. */}
+          <Botao texto={`Arquivados (${arquivados})`} variante="texto" desabilitado dica="Em breve" />
         </>
       )}
       <FolhaAvulso habito={avulsoDe ? (habito(avulsoDe) ?? null) : null} aoFechar={() => setAvulsoDe(null)} />

@@ -1,4 +1,4 @@
-import type { DataCivil } from "@/dados/tipos";
+import type { DataCivil, MarcadorDoDia } from "@/dados/tipos";
 import { diaDoMes, gradeDoMes, mesDe } from "@/lib/datas";
 
 /**
@@ -6,8 +6,7 @@ import { diaDoMes, gradeDoMes, mesDe } from "@/lib/datas";
  * (o pior status do dia é conta do domínio); aqui só se decide o que desenhar.
  */
 
-/** Marcador por data, como vem dos dados. Data ausente = sem itens. */
-export type MarcadorDoDia = "feito" | "semRegistro" | "faltou" | "temItens";
+export type { MarcadorDoDia } from "@/dados/tipos";
 
 /** O ponto sob o número: cor do status no passado; neutro em hoje e no futuro. */
 export type PontoDoDia = "feito" | "semRegistro" | "faltou" | "neutro" | null;

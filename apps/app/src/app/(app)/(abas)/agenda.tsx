@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
-import { CalendarioMes, type MarcadorDoDia } from "@/componentes/CalendarioMes";
+import { useMesDaAgenda } from "@/api/leituras";
+import { CalendarioMes } from "@/componentes/CalendarioMes";
 import { EstadoVazio } from "@/componentes/EstadoVazio";
 import { ItemDoDia } from "@/componentes/ItemDoDia";
 import { useDados } from "@/estado/DadosProvider";
+import { contagemDoDia, ListaDoDia, ordenarDoDia, vinculosExibidos } from "@/folhas/DiaDaAgenda";
 import { FolhaFormulario, FolhaItem } from "@/folhas/Folhas";
 import { legendaLonga, mesDe } from "@/lib/datas";
-import { estaResolvido } from "@/logica/resolvido";
 import { espaco } from "@/tema/tokens";
 import { Card } from "@/ui/Card";
 import { FAB } from "@/ui/FAB";
@@ -15,9 +16,9 @@ import { Tela } from "@/ui/Tela";
 import { Texto } from "@/ui/Texto";
 
 /**
- * Agenda (§3.3): calendário do mês no topo, cabeçalho do dia e a lista, tudo na mesma
- * rolagem. Abre com hoje selecionado. Hoje mostra os itens do exemplo; os outros dias e os
- * marcadores do passado esperam a API.
+ * Agenda (§3.3): calendário do mês no topo (marcadores de `GET /agenda/month`), cabeçalho
+ * do dia e a lista, tudo na mesma rolagem. Abre com hoje selecionado. Hoje usa os dados do
+ * DadosProvider (mesmo otimista da tela Hoje); os outros dias vêm de `GET /agenda/day`.
  */
 export default function Agenda() {
   const { dados, definirStatus } = useDados();
@@ -26,6 +27,7 @@ export default function Agenda() {
   const [itemAberto, setItemAberto] = useState<string | null>(null);
   const [formulario, setFormulario] = useState(false);
   const hojeVisto = useRef(dados.hoje);
+  const marcadores = useMesDaAgenda(mes).data;
 
   // Virada do dia: quem estava olhando "hoje" passa para o dia novo (e o mês dele);
   // quem tinha escolhido outro dia continua nele.
@@ -40,21 +42,11 @@ export default function Agenda() {
   }, [dados.hoje, selecionado]);
 
   const ehHoje = selecionado === dados.hoje;
-  const passado = selecionado < dados.hoje;
-  const itens = ehHoje
-    ? [...dados.itens].sort((a, b) => (a.inicio ?? 24 * 60) - (b.inicio ?? 24 * 60))
-    : [];
-  // Mesma regra do Hoje: "não fui" também resolve o item (por isso "resolvidos").
-  const resolvidos = itens.filter((i) => estaResolvido(i.status)).length;
-
-  // Pior status do passado vem do domínio quando houver API; hoje só sabe que tem itens.
-  const marcadores: Record<string, MarcadorDoDia> = dados.itens.length > 0 ? { [dados.hoje]: "temItens" } : {};
+  const itens = ehHoje ? ordenarDoDia(dados.itens) : [];
+  const contagem = ehHoje ? contagemDoDia(itens) : null;
 
   return (
-    <Tela
-      titulo="Agenda"
-      sobreposto={<FAB rotulo="Novo item neste dia" aoTocar={() => setFormulario(true)} />}
-    >
+    <Tela titulo="Agenda" sobreposto={<FAB rotulo="Novo item neste dia" aoTocar={() => setFormulario(true)} />}>
       <CalendarioMes
         mes={mes}
         selecionado={selecionado}
@@ -65,37 +57,45 @@ export default function Agenda() {
       />
       <View>
         <Texto variante="secao">{legendaLonga(selecionado)}</Texto>
-        {itens.length > 0 ? (
+        {contagem ? (
           <Texto variante="legenda" cor="textoSecundario" numerico>
-            {itens.length} {itens.length === 1 ? "item" : "itens"} · {resolvidos}{" "}
-            {resolvidos === 1 ? "resolvido" : "resolvidos"}
+            {contagem}
           </Texto>
         ) : null}
       </View>
-      {itens.length > 0 ? (
+      {!ehHoje ? (
+        <ListaDoDia key={selecionado} data={selecionado} comCabecalho />
+      ) : itens.length > 0 ? (
         <Card estilo={{ paddingVertical: espaco[1], paddingHorizontal: 0 }}>
           {itens.map((item) => (
             <ItemDoDia
-              key={item.id}
-              {...item}
-              vinculos={item.vinculos.flatMap((v) => {
-                const h = dados.habitos.find((x) => x.id === v.habitoId);
-                return h ? [{ habito: h, dificuldade: v.dificuldade }] : [];
-              })}
+              key={item.chave}
+              tipo={item.tipo}
+              titulo={item.titulo}
+              inicio={item.inicio}
+              fim={item.fim}
+              diaInteiro={item.diaInteiro}
+              status={item.status}
+              serie={item.serie}
+              criadoPorIA={item.criadoPorIA}
+              pendenteSync={item.pendenteSync}
+              vinculos={vinculosExibidos(item, dados.habitos)}
               checkInHabilitado={item.inicio === undefined || item.inicio <= dados.agoraMinutos}
-              aoConcluir={() => definirStatus(item.id, item.status === "concluida" ? "pendente" : "concluida")}
-              aoCheckIn={(v) => definirStatus(item.id, v ?? "pendente")}
-              aoTocar={() => setItemAberto(item.id)}
+              aoConcluir={() => definirStatus(item.chave, item.status === "concluida" ? "pendente" : "concluida")}
+              aoCheckIn={(v) => definirStatus(item.chave, v ?? "pendente")}
+              aoTocar={() => setItemAberto(item.chave)}
             />
           ))}
         </Card>
-      ) : passado ? (
-        <EstadoVazio expressao="sonolenta" titulo="Nada planejado neste dia" />
       ) : (
         <EstadoVazio titulo="Nada neste dia" acao={{ texto: "Adicionar", aoTocar: () => setFormulario(true) }} />
       )}
-      <FolhaItem itemId={itemAberto} aoFechar={() => setItemAberto(null)} />
-      <FolhaFormulario visivel={formulario} aoFechar={() => setFormulario(false)} />
+      <FolhaItem
+        item={itemAberto ? (dados.itens.find((i) => i.chave === itemAberto) ?? null) : null}
+        aoMudarStatus={(s) => itemAberto && definirStatus(itemAberto, s)}
+        aoFechar={() => setItemAberto(null)}
+      />
+      <FolhaFormulario visivel={formulario} dataInicial={selecionado} aoFechar={() => setFormulario(false)} />
     </Tela>
   );
 }

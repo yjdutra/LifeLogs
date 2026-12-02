@@ -80,11 +80,11 @@ repository with Nixpacks. Railway deploys on every push to `main`.
 | Setting | Value |
 |---|---|
 | Root Directory | empty (the build runs `pnpm install` at the root so `@lifelogs/shared` resolves) |
-| Config as code | `/apps/api/railway.json` |
+| Config as code | `/railway.json` (repo root, read automatically) |
 | Watch paths (optional) | `apps/api/**`, `packages/shared/**`, `pnpm-lock.yaml` |
 | Networking | generate a public domain (needed for `MCP_ALLOWED_HOSTS`) |
 
-`apps/api/railway.json` sets everything else. If Railway does not read it (new services may not
+`railway.json` (repo root) sets everything else. If Railway does not read it (new services may not
 accept config as code), enter the same values in the service settings:
 
 | Setting | Value |

@@ -1,11 +1,11 @@
-import { dadosDeExemplo as base } from "@/dados/exemplo";
+import { dadosDeExemplo as base, extrasDeExemplo } from "@/dados/exemplo";
 import { datasDoMes } from "@/lib/datas";
 
-import { chaveDoToque, derivar, ESTADO_LOCAL_VAZIO, type EstadoLocal } from "../otimista";
+import { chaveDaOcorrencia, derivar, ESTADO_LOCAL_VAZIO, type EstadoLocal } from "../otimista";
 
-/** Toques locais de hoje, por id do item (a chave real é item + dia). */
+/** Toques locais de hoje, por id do item (a chave real é a da ocorrência: item + data original). */
 const toques = (porItem: Record<string, EstadoLocal["status"][string]>): EstadoLocal["status"] =>
-  Object.fromEntries(Object.entries(porItem).map(([id, s]) => [chaveDoToque(id, base.hoje), s]));
+  Object.fromEntries(Object.entries(porItem).map(([id, s]) => [chaveDaOcorrencia(id, base.hoje), s]));
 
 const habito = (d: typeof base, id: string) => {
   const h = d.habitos.find((x) => x.id === id);
@@ -15,7 +15,7 @@ const habito = (d: typeof base, id: string) => {
 
 describe("dados de exemplo", () => {
   it("têm um código por dia em cada mês", () => {
-    for (const m of [...base.geral.historico, ...base.habitos.flatMap((h) => h.historico)]) {
+    for (const m of [...extrasDeExemplo.values()].flatMap((e) => e.historico)) {
       expect(m.dias).toHaveLength(datasDoMes(m.mes).length);
     }
   });
@@ -58,16 +58,14 @@ describe("derivar (atualização otimista)", () => {
     expect(leitura.ofensiva.mantidaHoje).toBe(true);
   });
 
-  it("registro avulso soma no hábito e atualiza o mês", () => {
+  it("registro avulso soma no hábito e atualiza a semana", () => {
     const d = derivar(base, {
       status: {},
       avulsos: [{ id: "a1", data: base.hoje, habitoId: "h-saude", nivel: "dificil", pontos: 3 }],
     });
     const saude = habito(d, "h-saude");
     expect(saude.pontosHoje).toBe(3);
-    const dez = saude.historico.find((m) => m.mes === "2026-12");
-    const dezBase = habito(base, "h-saude").historico.find((m) => m.mes === "2026-12");
-    expect(dez?.diasMantidos).toBe((dezBase?.diasMantidos ?? 0) + 1);
-    expect(dez?.dias[1]?.estado).toBe("ofensivaMantida");
+    expect(saude.semana.estados[2]).toBe("ofensivaMantida");
+    expect(saude.ofensiva).toMatchObject({ mantidaHoje: true, dias: 5 });
   });
 });

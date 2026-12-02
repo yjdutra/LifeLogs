@@ -8,6 +8,7 @@ import { useTema } from "@/tema/TemaProvider";
 import { espaco } from "@/tema/tokens";
 
 import { BotaoIcone } from "./Botao";
+import { BarraOffline } from "./Estados";
 import { Texto } from "./Texto";
 
 export interface TelaProps {
@@ -75,6 +76,7 @@ export function Tela({ titulo, legenda, tituloCustom, direita, voltar, sobrepost
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: cores.fundo }}>
       {cabecalho}
+      <BarraOffline />
       {corpo}
       {sobreposto}
     </SafeAreaView>

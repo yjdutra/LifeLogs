@@ -1,4 +1,4 @@
-import { dadosDeExemplo } from "@/dados/exemplo";
+import { dadosDeExemplo, extrasDeExemplo } from "@/dados/exemplo";
 
 import { estadoNoHistorico, estaPendente, estaResolvido, textoDeOntem } from "../resolvido";
 
@@ -22,7 +22,7 @@ describe("card 'Fechar ontem'", () => {
   });
 
   it("a folha Dia de ontem usa o estado do histórico", () => {
-    const dias = dadosDeExemplo.geral.historico.flatMap((m) => m.dias);
+    const dias = extrasDeExemplo.get("geral")?.historico.flatMap((m) => m.dias) ?? [];
     expect(estadoNoHistorico(dias, "2026-12-01")).toBe("metaBatida");
     expect(estadoNoHistorico(dias, "1999-01-01")).toBe("nada");
   });

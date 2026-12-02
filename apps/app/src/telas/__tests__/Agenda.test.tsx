@@ -1,23 +1,37 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
-import Agenda from "@/app/(abas)/agenda";
+import { criarQueryClient } from "@/api/consultas";
+import { ContextoApiDeDados } from "@/api/dados";
+import { apiLocal } from "@/api/local";
+import Agenda from "@/app/(app)/(abas)/agenda";
 import { exemploDoDia } from "@/dados/exemplo";
 import type { Dados } from "@/dados/tipos";
 import { DadosProvider } from "@/estado/DadosProvider";
 import { TemaProvider } from "@/tema/TemaProvider";
 
-/** Tela da Agenda (§3.3) com os dados de exemplo; feedback e háptico trocados por espiões. */
+/** Tela da Agenda (§3.3) com os dados de exemplo (API local); feedback e háptico trocados por espiões. */
 jest.mock("expo-router", () => ({ router: { back: jest.fn(), replace: jest.fn(), canGoBack: () => false } }));
 jest.mock("react-native-safe-area-context", () => require("react-native-safe-area-context/jest/mock").default);
 jest.mock("@/ui/Feedback", () => ({ useFeedback: () => ({ snackbar: jest.fn(), toast: jest.fn(), celebrar: jest.fn() }) }));
 jest.mock("@/lib/haptico", () => ({ haptico: { leve: jest.fn(), sucesso: jest.fn(), erro: jest.fn() } }));
 
+let consultas = criarQueryClient();
+beforeEach(() => {
+  consultas = criarQueryClient();
+});
+afterEach(() => consultas.clear());
+
 const arvore = (base: Dados) => (
-  <TemaProvider>
-    <DadosProvider base={base}>
-      <Agenda />
-    </DadosProvider>
-  </TemaProvider>
+  <QueryClientProvider client={consultas}>
+    <ContextoApiDeDados.Provider value={apiLocal}>
+      <TemaProvider>
+        <DadosProvider base={base}>
+          <Agenda />
+        </DadosProvider>
+      </TemaProvider>
+    </ContextoApiDeDados.Provider>
+  </QueryClientProvider>
 );
 
 describe("Agenda", () => {
@@ -36,7 +50,8 @@ describe("Agenda", () => {
     await fireEvent.press(screen.getByLabelText("Sexta, 1 de janeiro"));
     expect(screen.getByText("Janeiro 2027")).toBeTruthy();
     expect(screen.getByText("Sexta, 1 de janeiro")).toBeTruthy();
-    expect(screen.getByText("Nada neste dia")).toBeTruthy();
+    // outro dia vem de GET /agenda/day (aqui, a API local)
+    expect(await screen.findByText("Nada neste dia")).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText("Hoje"));
     expect(screen.getByText("Dezembro 2026")).toBeTruthy();

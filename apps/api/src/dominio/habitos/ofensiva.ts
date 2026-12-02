@@ -266,6 +266,29 @@ export interface Sequencia {
   fim: DataCivil;
 }
 
+/**
+ * A ofensiva atual com o primeiro e o último dia mantido (a faixa do calendário).
+ * Mesma contagem de `ofensivaAtual`; null quando ela é 0.
+ */
+export function sequenciaAtual(cal: Calendario, hoje: DataCivil): Sequencia | null {
+  let dias = 0;
+  let inicio: DataCivil | null = null;
+  let fim: DataCivil | null = null;
+  if (cal.dia(hoje).manteve) {
+    dias = 1;
+    inicio = fim = hoje;
+  }
+  for (let data = somarDias(hoje, -1); data >= cal.inicio; data = somarDias(data, -1)) {
+    const d = cal.dia(data);
+    if (d.manteve) {
+      dias++;
+      inicio = data;
+      fim ??= data;
+    } else if (d.ativo) break;
+  }
+  return dias > 0 ? { dias, inicio: inicio!, fim: fim! } : null;
+}
+
 /** A maior ofensiva já feita (empate: a mais recente). Null se nunca houve. */
 export function maiorOfensiva(cal: Calendario, hoje: DataCivil): Sequencia | null {
   let melhor: Sequencia | null = null;

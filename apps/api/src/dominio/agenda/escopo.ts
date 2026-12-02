@@ -276,6 +276,8 @@ function editarUnico(
       ajustes.push({ acao: "mover", de: k, para: novo.data, serie: "mesma", dataDosPontos: novo.data });
     }
   }
+  // Pedido que não muda nada (o app reenvia o formulário inteiro): nada a gravar.
+  if (itensIguais(novo, item) && excecoes.length === 0 && ajustes.length === 0) return { acao: "nada" };
   return {
     acao: "atualizarItem",
     item: novo,

@@ -14,11 +14,11 @@ import { SeloOfensiva } from "@/componentes/SeloOfensiva";
 import { type PontoSubindo, SobePontos } from "@/componentes/SobePontos";
 import type { Dados, Item } from "@/dados/tipos";
 import { useDados } from "@/estado/DadosProvider";
-import { FolhaDia, FolhaFormulario, FolhaItem } from "@/folhas/Folhas";
+import { FolhaDia } from "@/folhas/DiaDaAgenda";
+import { FolhaFormulario, FolhaItem } from "@/folhas/Folhas";
 import { haQuanto, hora, legendaCurta, somarDias } from "@/lib/datas";
 import { motivacaoGeral } from "@/logica/motivacional";
-import { resumirDia } from "@/logica/progresso";
-import { estadoNoHistorico, estaPendente, estaResolvido, textoDeOntem } from "@/logica/resolvido";
+import { estaPendente, estaResolvido, textoDeOntem } from "@/logica/resolvido";
 import { useTema } from "@/tema/TemaProvider";
 import { espaco, TOQUE_MINIMO } from "@/tema/tokens";
 import { Botao, BotaoIcone } from "@/ui/Botao";
@@ -100,42 +100,42 @@ export default function Hoje() {
       const h = dados.habitos.find((x) => x.id === v.habitoId);
       return h ? [{ habitoNome: h.nome, cor: h.mascote.cor, pontos: v.pontos }] : [];
     });
-    if (pontos.length) setSubindo({ itemId: item.id, chave: Date.now(), pontos });
+    if (pontos.length) setSubindo({ itemId: item.chave, chave: Date.now(), pontos });
   };
 
   // O provider decide se o status mudou; o "+pontos" e o atraso só acontecem se mudou
   // (um 2º toque rápido, com o mesmo alvo, não repete nada).
   const concluir = (item: Item) => {
     const novo = item.status === "concluida" ? "pendente" : "concluida";
-    if (!definirStatus(item.id, novo) || novo !== "concluida") return;
-    segurarNaLista(item.id);
+    if (!definirStatus(item.chave, novo) || novo !== "concluida") return;
+    segurarNaLista(item.chave);
     mostrarPontos(item);
   };
 
   const checkIn = (item: Item, v: ValorCheckIn) => {
-    if (!definirStatus(item.id, v ?? "pendente")) return;
-    if (v) segurarNaLista(item.id);
+    if (!definirStatus(item.chave, v ?? "pendente")) return;
+    if (v) segurarNaLista(item.chave);
     if (v === "fui") mostrarPontos(item);
   };
 
   // Na lista: o que falta, o que acabou de ser resolvido (1,5 s) e os cancelados (riscados).
-  const pendentes = dados.itens.filter((i) => !resolvido(i) || recentes.has(i.id));
-  const feitos = dados.itens.filter((i) => resolvido(i) && !recentes.has(i.id));
+  const pendentes = dados.itens.filter((i) => !resolvido(i) || recentes.has(i.chave));
+  const feitos = dados.itens.filter((i) => resolvido(i) && !recentes.has(i.chave));
   const comHorario = pendentes
     .filter((i) => i.inicio !== undefined)
     .sort((a, b) => (a.inicio ?? 0) - (b.inicio ?? 0));
   const semHorario = pendentes.filter((i) => i.inicio === undefined);
 
   const linha = (item: Item) => (
-    <View key={item.id}>
+    <View key={item.chave}>
       <ItemDoDiaConectado
         item={item}
         dados={dados}
         aoConcluir={() => concluir(item)}
         aoCheckIn={(v) => checkIn(item, v)}
-        aoTocar={() => setItemAberto(item.id)}
+        aoTocar={() => setItemAberto(item.chave)}
       />
-      {subindo?.itemId === item.id ? <SobePontos key={subindo.chave} pontos={subindo.pontos} /> : null}
+      {subindo?.itemId === item.chave ? <SobePontos key={subindo.chave} pontos={subindo.pontos} /> : null}
     </View>
   );
 
@@ -143,7 +143,7 @@ export default function Hoje() {
   // Cancelado não impede o "Tudo feito"; o item que acabou de ser resolvido ainda segura a lista.
   const tudoFeito =
     dados.itens.length > 0 &&
-    !dados.itens.some((i) => estaPendente(i.status) || recentes.has(i.id)) &&
+    !dados.itens.some((i) => estaPendente(i.status) || recentes.has(i.chave)) &&
     dados.itens.some((i) => resolvido(i));
   const ontem = ontemEscondidoEm === dados.hoje ? null : textoDeOntem(dados.ontem);
   const dataOntem = somarDias(dados.hoje, -1);
@@ -178,7 +178,7 @@ export default function Hoje() {
           expressao="feliz"
           titulo="Seu dia está livre"
           acao={{ texto: "Adicionar atividade", aoTocar: () => setFormulario(true) }}
-          acaoSecundaria={{ texto: "Criar hábito", aoTocar: () => router.push("/habitos") }}
+          acaoSecundaria={{ texto: "Criar hábito", aoTocar: () => router.push("/habito/novo") }}
         >
           <Texto variante="legenda" cor="textoSecundario" alinhar="center">
             Seu agente do OpenBot também pode montar a semana para você.
@@ -200,7 +200,7 @@ export default function Hoje() {
               ))}
             </ScrollView>
           ) : (
-            <Botao texto="Criar hábito" variante="secundario" aoTocar={() => router.push("/habitos")} />
+            <Botao texto="Criar hábito" variante="secundario" aoTocar={() => router.push("/habito/novo")} />
           )}
 
           {ontem ? (
@@ -232,7 +232,7 @@ export default function Hoje() {
                         (item.inicio ?? 0) > dados.agoraMinutos &&
                         (anterior === undefined || (anterior.inicio ?? 0) <= dados.agoraMinutos);
                       return (
-                        <View key={item.id}>
+                        <View key={item.chave}>
                           {marcarAgora ? <LinhaAgora minutos={dados.agoraMinutos} /> : null}
                           {linha(item)}
                         </View>
@@ -277,16 +277,13 @@ export default function Hoje() {
         </>
       )}
 
-      <FolhaItem itemId={itemAberto} aoFechar={() => setItemAberto(null)} />
-      <FolhaFormulario visivel={formulario} aoFechar={() => setFormulario(false)} />
-      <FolhaDia
-        dia={
-          diaOntem
-            ? { data: dataOntem, estado: estadoNoHistorico(dados.geral.historico.flatMap((m) => m.dias), dataOntem) }
-            : null
-        }
-        aoFechar={() => setDiaOntem(false)}
+      <FolhaItem
+        item={itemAberto ? (dados.itens.find((i) => i.chave === itemAberto) ?? null) : null}
+        aoMudarStatus={(s) => itemAberto && definirStatus(itemAberto, s)}
+        aoFechar={() => setItemAberto(null)}
       />
+      <FolhaFormulario visivel={formulario} aoFechar={() => setFormulario(false)} />
+      <FolhaDia dia={diaOntem ? { data: dataOntem } : null} aoFechar={() => setDiaOntem(false)} />
     </Tela>
   );
 }
@@ -350,7 +347,8 @@ function LinhaAgora({ minutos }: { minutos: number }) {
 
 function ResumoDoDia({ dados }: { dados: Dados }) {
   const { cores } = useTema();
-  const r = resumirDia(dados.habitos);
+  // Vem do servidor (`summary` de GET /today); depois de um toque, a estimativa do otimista.
+  const r = dados.geral.resumo;
   const motivacao = motivacaoGeral(dados.habitos.map(entradaMotivacao), dados.geral.ofensiva.dias, {
     mantida: dados.geral.ofensiva.mantidaHoje,
     bateuMeta: dados.geral.bateuMeta,

@@ -8,6 +8,8 @@ async function carregarEnv() {
 
 /** Chave de 40 caracteres, só para teste. */
 const TOKEN = "t".repeat(40);
+/** Segredo dos access tokens, só para teste. */
+const SEGREDO = "s".repeat(40);
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -42,6 +44,7 @@ describe("env", () => {
   it("converte PORT para número e deriva isProd/isTest", async () => {
     vi.stubEnv("PORT", "4000");
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_SECRET", SEGREDO);
     vi.stubEnv("MCP_TOKEN", TOKEN);
     vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
 
@@ -72,6 +75,7 @@ describe("env: chave e hosts do /mcp", () => {
     "MCP_ALLOWED_HOSTS %j (não é lista de hostnames) falha",
     async (valor) => {
       vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_SECRET", SEGREDO);
       vi.stubEnv("MCP_TOKEN", TOKEN);
       vi.stubEnv("MCP_ALLOWED_HOSTS", valor);
 
@@ -82,6 +86,7 @@ describe("env: chave e hosts do /mcp", () => {
   describe("em produção", () => {
     it("sobe com chave longa e hosts", async () => {
       vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_SECRET", SEGREDO);
       vi.stubEnv("MCP_TOKEN", TOKEN);
       vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
 
@@ -92,6 +97,7 @@ describe("env: chave e hosts do /mcp", () => {
 
     it.each([undefined, "", "   "])("recusa subir sem MCP_TOKEN (%j)", async (valor) => {
       vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_SECRET", SEGREDO);
       vi.stubEnv("MCP_TOKEN", valor);
       vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
 
@@ -102,6 +108,7 @@ describe("env: chave e hosts do /mcp", () => {
       const curto = "segredo-curto-31-caracteres-xyz";
       expect(curto).toHaveLength(31);
       vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_SECRET", SEGREDO);
       vi.stubEnv("MCP_TOKEN", curto);
       vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
 
@@ -115,10 +122,91 @@ describe("env: chave e hosts do /mcp", () => {
 
     it.each([undefined, ""])("recusa subir sem MCP_ALLOWED_HOSTS (%j)", async (valor) => {
       vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_SECRET", SEGREDO);
       vi.stubEnv("MCP_TOKEN", TOKEN);
       vi.stubEnv("MCP_ALLOWED_HOSTS", valor);
 
       await expect(carregarEnv()).rejects.toThrow(/MCP_ALLOWED_HOSTS é obrigatória em produção/);
     });
+  });
+});
+
+describe("env: AUTH_SECRET e CORS_ORIGINS", () => {
+  it("fora de produção, AUTH_SECRET tem um padrão e CORS aceita a prévia web", async () => {
+    vi.stubEnv("AUTH_SECRET", undefined);
+    vi.stubEnv("CORS_ORIGINS", undefined);
+
+    const env = await carregarEnv();
+    expect(env.AUTH_SECRET.length).toBeGreaterThanOrEqual(32);
+    expect(env.CORS_ORIGINS).toEqual(["http://localhost:8081", "http://127.0.0.1:8081"]);
+  });
+
+  it.each([undefined, "", "   "])("produção recusa subir sem AUTH_SECRET (%j)", async (valor) => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MCP_TOKEN", TOKEN);
+    vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
+    vi.stubEnv("AUTH_SECRET", valor);
+
+    await expect(carregarEnv()).rejects.toThrow(/AUTH_SECRET é obrigatória em produção/);
+  });
+
+  it("recusa AUTH_SECRET curto, sem repetir o valor", async () => {
+    const curto = "curto-demais-para-assinar";
+    vi.stubEnv("AUTH_SECRET", curto);
+
+    const erro = await carregarEnv().then(
+      () => null,
+      (e: unknown) => e as Error,
+    );
+    expect(erro?.message).toMatch(/AUTH_SECRET precisa de ao menos 32 caracteres/);
+    expect(erro?.message).not.toContain(curto);
+  });
+
+  it("produção usa o AUTH_SECRET do ambiente e nenhuma origem CORS por padrão", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MCP_TOKEN", TOKEN);
+    vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
+    vi.stubEnv("AUTH_SECRET", SEGREDO);
+    vi.stubEnv("CORS_ORIGINS", undefined);
+
+    const env = await carregarEnv();
+    expect(env.AUTH_SECRET).toBe(SEGREDO);
+    expect(env.CORS_ORIGINS).toEqual([]);
+  });
+
+  it("CORS_ORIGINS separa por vírgula e exige esquema://host", async () => {
+    vi.stubEnv("CORS_ORIGINS", " http://localhost:8081 , https://app.exemplo.com ");
+    expect((await carregarEnv()).CORS_ORIGINS).toEqual(["http://localhost:8081", "https://app.exemplo.com"]);
+
+    vi.stubEnv("CORS_ORIGINS", "localhost:8081");
+    await expect(carregarEnv()).rejects.toThrow(/CORS_ORIGINS/);
+  });
+});
+
+describe("env: SIGNUP_EMAIL", () => {
+  it("é opcional e, quando vem, fica normalizada", async () => {
+    vi.stubEnv("SIGNUP_EMAIL", undefined);
+    expect((await carregarEnv()).SIGNUP_EMAIL).toBeUndefined();
+    vi.stubEnv("SIGNUP_EMAIL", " Dono@Exemplo.com ");
+    expect((await carregarEnv()).SIGNUP_EMAIL).toBe("dono@exemplo.com");
+  });
+
+  it("valor que não é e-mail falha na subida", async () => {
+    vi.stubEnv("SIGNUP_EMAIL", "sem-arroba");
+    await expect(carregarEnv()).rejects.toThrow(/SIGNUP_EMAIL precisa ser um e-mail/);
+  });
+});
+
+describe("env: TRUST_PROXY_HOPS", () => {
+  it("padrão 0 (sem proxy); aceita inteiro ≥ 0", async () => {
+    vi.stubEnv("TRUST_PROXY_HOPS", undefined);
+    expect((await carregarEnv()).TRUST_PROXY_HOPS).toBe(0);
+    vi.stubEnv("TRUST_PROXY_HOPS", "1");
+    expect((await carregarEnv()).TRUST_PROXY_HOPS).toBe(1);
+  });
+
+  it.each(["-1", "1.5", "true", "abc"])("recusa %j", async (valor) => {
+    vi.stubEnv("TRUST_PROXY_HOPS", valor);
+    await expect(carregarEnv()).rejects.toThrow(/TRUST_PROXY_HOPS/);
   });
 });

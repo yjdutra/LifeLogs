@@ -1,9 +1,10 @@
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 
+import { useSessao } from "@/estado/SessaoProvider";
 import { fusoDoUsuario } from "@/lib/relogio";
 import { type PreferenciaAparencia, useTema } from "@/tema/TemaProvider";
 import { espaco, raio, TOQUE_MINIMO } from "@/tema/tokens";
@@ -18,9 +19,11 @@ const OPCOES: { id: PreferenciaAparencia; texto: string }[] = [
   { id: "escuro", texto: "Escuro" },
 ];
 
-/** Ajustes (§3.12). Nesta entrega só Aparência funciona; o resto é estrutura. */
+/** Ajustes (§3.12). Funcionam Aparência e Conta (Sair); o resto é estrutura. */
 export default function Ajustes() {
   const { cores, preferencia, definirPreferencia } = useTema();
+  const { usuario, sair } = useSessao();
+  const [saindo, setSaindo] = useState(false);
   const fuso = fusoDoUsuario();
   return (
     <Tela voltar titulo="Ajustes">
@@ -62,8 +65,18 @@ export default function Ajustes() {
 
       <Secao titulo="Conta" />
       <Card>
-        <Linha rotulo="E-mail" valor="Entre para ver" />
-        <Botao texto="Sair" variante="texto" desabilitado dica="Login chega com a API" />
+        <Linha rotulo="E-mail" valor={usuario?.email ?? "—"} />
+        <Botao
+          texto="Sair"
+          variante="texto"
+          perigo
+          carregando={saindo}
+          aoTocar={() => {
+            setSaindo(true);
+            // Ao sair, a raiz troca para o Login e esta tela desmonta.
+            void sair();
+          }}
+        />
       </Card>
 
       <Secao titulo="Geral" />

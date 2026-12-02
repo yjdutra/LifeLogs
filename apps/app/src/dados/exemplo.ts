@@ -1,22 +1,48 @@
 /**
- * DADOS DE EXEMPLO. Nada aqui vem da API: é só para montar e pré-visualizar as telas
- * enquanto não há rotas REST nem login. Os números (pontos, ofensivas, contagens do mês)
- * são inventados; na versão real todos vêm calculados pelo domínio.
+ * DADOS DE EXEMPLO. Só para testes e para a flag de desenvolvimento
+ * `EXPO_PUBLIC_DADOS_EXEMPLO=1` (api/local.ts); o build de produção nunca os carrega.
+ * Os números (pontos, ofensivas, contagens do mês) são inventados: na versão real todos
+ * vêm calculados pelo servidor.
  * O exemplo é ancorado no dia que o relógio der (`exemploDoDia`): o histórico termina
  * hoje e o resto do mês fica "futuro". `dadosDeExemplo` é o dia fixo dos testes:
  * quarta, 2 de dezembro de 2026, 14:10.
  */
 import { datasDoMes, diaDaSemana, indiceNaSemana, mesDe, somarDias, somarMeses } from "@/lib/datas";
+import { resumirDia } from "@/logica/progresso";
 
 import type {
+  CalendarioDeOfensiva,
   Dados,
   DataCivil,
   DiaDoHistorico,
   EstadoDoDia,
   Habito,
-  MesDoHistorico,
+  Item,
+  OfensivaResumo,
+  Recordes,
   SemanaResumo,
+  VinculoDoHabito,
 } from "./tipos";
+
+/** Um mês do histórico de exemplo (o servidor manda um mês por vez no calendário). */
+export interface MesDoHistorico {
+  /** "AAAA-MM" */
+  mes: string;
+  dias: DiaDoHistorico[];
+  diasComMeta: number;
+  diasMantidos: number;
+  recorde: boolean;
+}
+
+/** O que o exemplo sabe além de `Dados`: histórico, recordes e vínculos de cada escopo. */
+export interface ExtrasDoExemplo {
+  ofensiva: OfensivaResumo;
+  historico: MesDoHistorico[];
+  recordes: Recordes;
+  vinculos: VinculoDoHabito[];
+}
+
+type HabitoDeExemplo = Habito & Omit<ExtrasDoExemplo, "ofensiva">;
 
 const CODIGOS: Record<string, EstadoDoDia> = {
   M: "metaBatida",
@@ -86,7 +112,7 @@ function semanaDe(hoje: DataCivil, hist: MesDoHistorico[], diasAtivos: readonly 
   };
 }
 
-function habito(hoje: DataCivil, h: Omit<Habito, "semana" | "folgaHoje">): Habito {
+function habito(hoje: DataCivil, h: Omit<HabitoDeExemplo, "semana" | "folgaHoje">): HabitoDeExemplo {
   return {
     ...h,
     folgaHoje: !h.diasAtivos.includes(diaDaSemana(hoje)),
@@ -97,8 +123,63 @@ function habito(hoje: DataCivil, h: Omit<Habito, "semana" | "folgaHoje">): Habit
 // Carreira: só seg, ter, qui e sex; os códigos são só dos dias ativos.
 const CODIGOS_CARREIRA = "MoMMoMoMMMxooMMooo";
 
+type ItemDeExemplo = Omit<Item, "chave" | "dataOriginal" | "data">;
+
+/** Os dados de exemplo e os extras de cada escopo ("geral" ou o id do hábito). */
+export function exemploCompleto(hoje: DataCivil, agoraMinutos: number): { dados: Dados; extras: Map<string, ExtrasDoExemplo> } {
+  const bruto = montar(hoje);
+  const extras = new Map<string, ExtrasDoExemplo>();
+  extras.set("geral", { ...bruto.geral, vinculos: [] });
+  const habitos = bruto.habitos.map(({ historico: h, recordes, vinculos, ...resto }) => {
+    extras.set(resto.id, { ofensiva: resto.ofensiva, historico: h, recordes, vinculos });
+    return resto;
+  });
+  const dados: Dados = {
+    hoje,
+    agoraMinutos,
+    ontem: bruto.ontem,
+    habitos,
+    geral: {
+      ofensiva: bruto.geral.ofensiva,
+      bateuMeta: bruto.geral.bateuMeta,
+      semana: bruto.geral.semana,
+      resumo: resumirDia(habitos),
+    },
+    itens: bruto.itens.map((i) => ({ ...i, chave: `${i.id}:${hoje}`, dataOriginal: hoje, data: hoje })),
+  };
+  return { dados, extras };
+}
+
 /** Os dados de exemplo ancorados em `hoje`, com a linha do "agora" em `agoraMinutos`. */
 export function exemploDoDia(hoje: DataCivil, agoraMinutos: number): Dados {
+  return exemploCompleto(hoje, agoraMinutos).dados;
+}
+
+/** Um mês do calendário de ofensiva de exemplo, como `GET /habits/:id/calendar` ou `/streak`. */
+export function calendarioDeExemplo(hoje: DataCivil, escopo: string, mes: string): CalendarioDeOfensiva | null {
+  const e = exemploCompleto(hoje, 0).extras.get(escopo);
+  if (!e) return null;
+  const doMes = e.historico.find((m) => m.mes === mes);
+  return {
+    mes,
+    hoje,
+    dias: doMes?.dias ?? datasDoMes(mes).map((d) => ({ data: d, estado: d > hoje ? "futuro" : "antesDoInicio" })),
+    diasComMeta: doMes?.diasComMeta ?? 0,
+    diasMantidos: doMes?.diasMantidos ?? 0,
+    recordeDoMes: doMes?.recorde ?? false,
+    ofensiva: e.ofensiva,
+    recordes: e.recordes,
+  };
+}
+
+interface Bruto {
+  ontem: Dados["ontem"];
+  geral: Omit<ExtrasDoExemplo, "vinculos"> & { bateuMeta: boolean; semana: SemanaResumo };
+  habitos: HabitoDeExemplo[];
+  itens: ItemDeExemplo[];
+}
+
+function montar(hoje: DataCivil): Bruto {
   const carreiraAtiva = [1, 2, 4, 5].includes(diaDaSemana(hoje));
   const historicoGeral = historico(
     hoje,
@@ -106,8 +187,6 @@ export function exemploDoDia(hoje: DataCivil, agoraMinutos: number): Dados {
     { mesRecorde: -1 },
   );
   return {
-    hoje,
-    agoraMinutos,
     ontem: { checkInsPendentes: 1, faltaram: 2 },
     geral: {
       ofensiva: { dias: 34, mantidaHoje: true, recorde: true },
@@ -192,6 +271,7 @@ export function exemploDoDia(hoje: DataCivil, agoraMinutos: number): Dados {
         status: "concluida",
         vinculos: [{ habitoId: "h-ingles", dificuldade: "facil", pontos: 1 }],
         serie: true,
+        regra: { frequencia: "diaria", intervalo: 1, fim: { tipo: "nunca" } },
         criadoPorIA: false,
       },
       {
@@ -213,6 +293,7 @@ export function exemploDoDia(hoje: DataCivil, agoraMinutos: number): Dados {
         status: "pendente",
         vinculos: [{ habitoId: "h-saude", dificuldade: "facil", pontos: 1 }],
         serie: true,
+        regra: { frequencia: "diaria", intervalo: 1, fim: { tipo: "nunca" } },
         criadoPorIA: false,
       },
       {
@@ -223,6 +304,7 @@ export function exemploDoDia(hoje: DataCivil, agoraMinutos: number): Dados {
         status: "concluida",
         vinculos: [{ habitoId: "h-ingles", dificuldade: "media", pontos: 2 }],
         serie: true,
+        regra: { frequencia: "semanal", intervalo: 1, diasDaSemana: [diaDaSemana(hoje)], fim: { tipo: "nunca" } },
         criadoPorIA: false,
       },
       {
@@ -247,6 +329,7 @@ export function exemploDoDia(hoje: DataCivil, agoraMinutos: number): Dados {
         status: "pendente",
         vinculos: [{ habitoId: "h-saude", dificuldade: "dificil", pontos: 3 }],
         serie: true,
+        regra: { frequencia: "semanal", intervalo: 1, diasDaSemana: [1, 3, 5], fim: { tipo: "nunca" } },
         criadoPorIA: false,
       },
       {
@@ -256,6 +339,7 @@ export function exemploDoDia(hoje: DataCivil, agoraMinutos: number): Dados {
         status: "concluida",
         vinculos: [{ habitoId: "h-leitura", dificuldade: "dificil", pontos: 3 }],
         serie: true,
+        regra: { frequencia: "diaria", intervalo: 1, fim: { tipo: "nunca" } },
         criadoPorIA: false,
       },
       {
@@ -283,3 +367,6 @@ export function exemploDoDia(hoje: DataCivil, agoraMinutos: number): Dados {
 
 /** O dia fixo dos testes: quarta, 2 de dezembro de 2026, 14:10. */
 export const dadosDeExemplo: Dados = exemploDoDia("2026-12-02", 14 * 60 + 10);
+
+/** Os extras do dia fixo dos testes (histórico, recordes e vínculos por escopo). */
+export const extrasDeExemplo = exemploCompleto("2026-12-02", 14 * 60 + 10).extras;

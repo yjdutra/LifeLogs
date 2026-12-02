@@ -1,10 +1,13 @@
-import { act, renderHook } from "@testing-library/react-native";
+import { act, renderHook, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
+import type { ApiDeDados } from "@/api/dados";
+import { ErroDaApi } from "@/api/erros";
 import { dadosDeExemplo } from "@/dados/exemplo";
 import type { Dados } from "@/dados/tipos";
 
 import { DadosProvider, useDados } from "../DadosProvider";
+import { chaveDaOcorrencia } from "../otimista";
 
 /** Provider com o feedback e o háptico trocados por espiões. */
 const mockFeedback = { snackbar: jest.fn(), toast: jest.fn(), celebrar: jest.fn() };
@@ -12,11 +15,17 @@ jest.mock("@/ui/Feedback", () => ({ useFeedback: () => mockFeedback }));
 jest.mock("@/lib/haptico", () => ({ haptico: { leve: jest.fn(), sucesso: jest.fn(), erro: jest.fn() } }));
 
 let baseAtual: Dados = dadosDeExemplo;
+let apiAtual: ApiDeDados | undefined;
 function Envoltorio({ children }: { children: ReactNode }) {
-  return <DadosProvider base={baseAtual}>{children}</DadosProvider>;
+  return (
+    <DadosProvider base={baseAtual} api={apiAtual}>
+      {children}
+    </DadosProvider>
+  );
 }
-const montar = (base: Dados = dadosDeExemplo) => {
+const montar = (base: Dados = dadosDeExemplo, api?: ApiDeDados) => {
   baseAtual = base;
+  apiAtual = api;
   return renderHook(() => useDados(), { wrapper: Envoltorio });
 };
 
@@ -31,15 +40,17 @@ const ultimoDesfazer = (): (() => void) => {
 };
 const celebracoes = () => mockFeedback.celebrar.mock.calls.map((c) => (c[0] as { titulo: string }).titulo);
 
-/** O dia seguinte, com as mesmas séries (ocorrências novas). */
+/** A chave da ocorrência de hoje (02/12) de um item do exemplo. */
+const k = (id: string, dia = "2026-12-02") => chaveDaOcorrencia(id, dia);
+
+/** O dia seguinte, com as mesmas séries (ocorrências novas: mesma série, outra data original). */
 const amanha = (ids: "novos" | "mesmos"): Dados => ({
   ...dadosDeExemplo,
   hoje: "2026-12-03",
-  itens: dadosDeExemplo.itens.map((i) => ({
-    ...i,
-    id: ids === "novos" ? `${i.id}@2026-12-03` : i.id,
-    status: "pendente",
-  })),
+  itens: dadosDeExemplo.itens.map((i) => {
+    const id = ids === "novos" ? `${i.id}@2026-12-03` : i.id;
+    return { ...i, id, chave: k(id, "2026-12-03"), dataOriginal: "2026-12-03", data: "2026-12-03", status: "pendente" };
+  }),
 });
 
 beforeEach(() => jest.clearAllMocks());
@@ -48,8 +59,8 @@ describe("toque duplo rápido", () => {
   it("o 2º toque com o mesmo alvo (closure velha) não deixa um Desfazer que não desfaz", async () => {
     const { result } = await montar();
     await act(() => {
-      result.current.definirStatus("i-podcast", "concluida");
-      result.current.definirStatus("i-podcast", "concluida");
+      result.current.definirStatus(k("i-podcast"), "concluida");
+      result.current.definirStatus(k("i-podcast"), "concluida");
     });
     expect(status(result, "i-podcast")).toBe("concluida");
     expect(pontos(result, "h-ingles")).toBe(4);
@@ -63,8 +74,8 @@ describe("toque duplo rápido", () => {
   it("concluir e desmarcar em seguida termina como começou", async () => {
     const { result } = await montar();
     await act(() => {
-      result.current.definirStatus("i-podcast", "concluida");
-      result.current.definirStatus("i-podcast", "pendente");
+      result.current.definirStatus(k("i-podcast"), "concluida");
+      result.current.definirStatus(k("i-podcast"), "pendente");
     });
     expect(result.current.dados).toEqual(dadosDeExemplo);
   });
@@ -73,14 +84,14 @@ describe("toque duplo rápido", () => {
 describe("celebração da meta (§8.4)", () => {
   it("uma vez por hábito por dia: desfazer e refazer não repete", async () => {
     const { result } = await montar();
-    await act(() => result.current.definirStatus("i-podcast", "concluida"));
+    await act(() => result.current.definirStatus(k("i-podcast"), "concluida"));
     // item com dois hábitos: só Inglês bate a meta; Saúde só mantém a ofensiva
     expect(celebracoes()).toEqual(["Meta batida em Inglês!"]);
     expect(mockFeedback.toast).toHaveBeenCalledWith("Ofensiva mantida · 5 dias em Saúde");
 
     await act(() => ultimoDesfazer()());
     expect(pontos(result, "h-ingles")).toBe(3);
-    await act(() => result.current.definirStatus("i-podcast", "concluida"));
+    await act(() => result.current.definirStatus(k("i-podcast"), "concluida"));
     expect(celebracoes()).toEqual(["Meta batida em Inglês!"]);
   });
 
@@ -98,13 +109,13 @@ describe("celebração da meta (§8.4)", () => {
 
   it("virada de dia: no dia seguinte o mesmo hábito celebra de novo", async () => {
     const { result, rerender } = await montar();
-    await act(() => result.current.definirStatus("i-podcast", "concluida"));
+    await act(() => result.current.definirStatus(k("i-podcast"), "concluida"));
     expect(celebracoes()).toHaveLength(1);
 
     baseAtual = amanha("novos");
     await rerender({});
     expect(result.current.dados.hoje).toBe("2026-12-03");
-    await act(() => result.current.definirStatus("i-podcast@2026-12-03", "concluida"));
+    await act(() => result.current.definirStatus(k("i-podcast@2026-12-03", "2026-12-03"), "concluida"));
     expect(celebracoes()).toEqual(["Meta batida em Inglês!", "Meta batida em Inglês!"]);
   });
 
@@ -112,7 +123,7 @@ describe("celebração da meta (§8.4)", () => {
   // dataOriginal): o toque local é guardado por item + dia, e o de ontem não vaza.
   it("virada de dia: toque local de ontem não vaza para a ocorrência de hoje da mesma série", async () => {
     const { result, rerender } = await montar();
-    await act(() => result.current.definirStatus("i-podcast", "concluida"));
+    await act(() => result.current.definirStatus(k("i-podcast"), "concluida"));
     baseAtual = amanha("mesmos");
     await rerender({});
     expect(status(result, "i-podcast")).toBe("pendente");
@@ -135,8 +146,8 @@ describe("definirStatus diz se mudou", () => {
     let primeiro = false;
     let segundo = true;
     await act(() => {
-      primeiro = result.current.definirStatus("i-podcast", "concluida");
-      segundo = result.current.definirStatus("i-podcast", "concluida");
+      primeiro = result.current.definirStatus(k("i-podcast"), "concluida");
+      segundo = result.current.definirStatus(k("i-podcast"), "concluida");
     });
     expect([primeiro, segundo]).toEqual([true, false]);
     expect(mockFeedback.snackbar).toHaveBeenCalledTimes(1);
@@ -176,5 +187,101 @@ describe("níveis lidos dos campos de estado (bateuMeta)", () => {
     // o toque local estima de novo: 5 ≥ 4 bate a meta, e aí celebra
     expect(result.current.habito("h-ingles")?.bateuMeta).toBe(true);
     expect(celebracoes()).toEqual(["Meta batida em Inglês!"]);
+  });
+});
+
+describe("toques vão à API (fila por ocorrência, erro volta atrás)", () => {
+  /** Uma API falsa: cada chamada fica pendente até o teste resolver ou recusar. */
+  function apiFalsa() {
+    const chamadas: { nome: string; args: unknown[]; resolver: (v: unknown) => void; recusar: (e: unknown) => void }[] = [];
+    const pendente =
+      (nome: string) =>
+      (...args: unknown[]) =>
+        new Promise((resolver, recusar) => chamadas.push({ nome, args, resolver, recusar }));
+    const api = {
+      registrar: pendente("registrar"),
+      registrarAvulso: pendente("registrarAvulso"),
+      desfazerAvulso: pendente("desfazerAvulso"),
+      descreverAvulso: pendente("descreverAvulso"),
+    } as unknown as ApiDeDados;
+    return { api, chamadas };
+  }
+  const regra = new ErroDaApi("http", { status: 422, code: "RULE_VIOLATION", message: "Não dá para concluir no futuro." });
+
+  it("concluir chama PUT do registro com item e data original; erro de regra volta atrás com a mensagem do servidor", async () => {
+    const { api, chamadas } = apiFalsa();
+    const { result } = await montar(dadosDeExemplo, api);
+    await act(() => result.current.definirStatus(k("i-podcast"), "concluida"));
+    expect(status(result, "i-podcast")).toBe("concluida");
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]).toMatchObject({ nome: "registrar", args: ["i-podcast", "2026-12-02", "concluida"] });
+
+    await act(async () => chamadas[0]!.recusar(regra));
+    expect(status(result, "i-podcast")).toBe("pendente");
+    expect(pontos(result, "h-ingles")).toBe(3);
+    expect(mockFeedback.toast).toHaveBeenLastCalledWith("Não dá para concluir no futuro.");
+  });
+
+  it("concluir e Desfazer rápido chegam ao servidor em ordem (o 2º só sai depois do 1º)", async () => {
+    const { api, chamadas } = apiFalsa();
+    const { result } = await montar(dadosDeExemplo, api);
+    await act(() => result.current.definirStatus(k("i-podcast"), "concluida"));
+    await act(() => ultimoDesfazer()());
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.args[2]).toBe("concluida");
+
+    await act(async () => chamadas[0]!.resolver({ item: dadosDeExemplo.itens[0], habitos: [] }));
+    await waitFor(() => expect(chamadas).toHaveLength(2));
+    expect(chamadas[1]!.args[2]).toBe("pendente");
+    // a resposta do 1º (já superado) não muda a tela; vale o último toque
+    expect(status(result, "i-podcast")).toBe("pendente");
+  });
+
+  it("sem conexão: o toque volta atrás e avisa (a fila offline ainda não existe)", async () => {
+    const { api, chamadas } = apiFalsa();
+    const { result } = await montar(dadosDeExemplo, api);
+    await act(() => result.current.definirStatus(k("i-academia"), "fui"));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    await act(async () => chamadas[0]!.recusar(new ErroDaApi("rede")));
+    expect(status(result, "i-academia")).toBe("pendente");
+    expect(mockFeedback.toast).toHaveBeenLastCalledWith("Sem conexão · tente de novo quando voltar");
+  });
+
+  it("a resposta do servidor celebra a meta que o otimista não previu", async () => {
+    const { api, chamadas } = apiFalsa();
+    const { result } = await montar(dadosDeExemplo, api);
+    await act(() => result.current.definirStatus(k("i-flashcards"), "concluida"));
+    expect(celebracoes()).toEqual(["Meta batida em Inglês!"]);
+    // o servidor confirma; a meta de Saúde (que o otimista não via) também chega
+    const saude = { ...result.current.habito("h-saude")!, bateuMeta: true };
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    await act(async () => chamadas[0]!.resolver({ item: dadosDeExemplo.itens[0], habitos: [saude] }));
+    expect(celebracoes()).toEqual(["Meta batida em Inglês!", "Meta batida em Saúde!"]);
+  });
+
+  it("avulso: POST, e o Desfazer apaga no servidor com o id que ele devolveu", async () => {
+    const { api, chamadas } = apiFalsa();
+    const { result } = await montar(dadosDeExemplo, api);
+    await act(() => result.current.registrarAvulso("h-saude", "media"));
+    expect(pontos(result, "h-saude")).toBe(2);
+    const desfazer = ultimoDesfazer();
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]).toMatchObject({ nome: "registrarAvulso", args: ["h-saude", "media", undefined] });
+
+    await act(() => desfazer());
+    expect(pontos(result, "h-saude")).toBe(0);
+    await act(async () => chamadas[0]!.resolver({ id: "entrada-1", habito: result.current.habito("h-saude") }));
+    await waitFor(() => expect(chamadas).toHaveLength(2));
+    expect(chamadas[1]).toMatchObject({ nome: "desfazerAvulso", args: ["h-saude", "entrada-1"] });
+  });
+
+  it("avulso recusado some e avisa", async () => {
+    const { api, chamadas } = apiFalsa();
+    const { result } = await montar(dadosDeExemplo, api);
+    await act(() => result.current.registrarAvulso("h-saude", "dificil"));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    await act(async () => chamadas[0]!.recusar(new ErroDaApi("http", { status: 500, code: "INTERNAL_ERROR" })));
+    expect(pontos(result, "h-saude")).toBe(0);
+    expect(mockFeedback.toast).toHaveBeenLastCalledWith("Não foi possível concluir · Tentar de novo");
   });
 });

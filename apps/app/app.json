@@ -13,7 +13,7 @@
       "bundleIdentifier": "com.yuri.lifelogs"
     },
     "android": {
-      "package": "com.yuri.lifelogs",
+      "package": "com.yjdutra.lifelogs",
       "adaptiveIcon": {
         "backgroundColor": "#160F24",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -26,7 +26,21 @@
       "output": "single",
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-router", "expo-font"],
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0F0F10"
+        }
+      ],
+      "./plugins/assinatura-release.js"
+    ],
     "experiments": {
       "typedRoutes": true
     }

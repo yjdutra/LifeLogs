@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react-native";
-import { Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { useTema } from "@/tema/TemaProvider";
 import { espaco, raio, TOQUE_MINIMO } from "@/tema/tokens";
@@ -13,22 +13,51 @@ export interface BotaoProps {
   icone?: LucideIcon;
   desabilitado?: boolean;
   dica?: string;
+  /** Spinner no lugar do texto; o botão não responde enquanto isso. */
+  carregando?: boolean;
+  /** Cor de perigo (excluir, arquivar). */
+  perigo?: boolean;
 }
 
-export function Botao({ texto, aoTocar, variante = "primario", icone: Icone, desabilitado, dica }: BotaoProps) {
+export function Botao({
+  texto,
+  aoTocar,
+  variante = "primario",
+  icone: Icone,
+  desabilitado,
+  dica,
+  carregando,
+  perigo,
+}: BotaoProps) {
   const { cores } = useTema();
   const fundo =
-    variante === "primario" ? cores.acento : variante === "secundario" ? cores.chipFundo : "transparent";
+    variante === "primario"
+      ? perigo
+        ? cores.perigo
+        : cores.acento
+      : variante === "secundario"
+        ? perigo
+          ? cores.perigoSuave
+          : cores.chipFundo
+        : "transparent";
   const corTexto =
-    variante === "primario" ? cores.sobreAcento : variante === "secundario" ? cores.texto : cores.acento;
+    variante === "primario"
+      ? perigo
+        ? cores.fundo
+        : cores.sobreAcento
+      : perigo
+        ? cores.perigo
+        : variante === "secundario"
+          ? cores.texto
+          : cores.acento;
   return (
     <Pressable
       onPress={aoTocar}
-      disabled={desabilitado || !aoTocar}
+      disabled={desabilitado || carregando || !aoTocar}
       accessibilityRole="button"
       accessibilityLabel={texto}
       accessibilityHint={dica}
-      accessibilityState={{ disabled: !!desabilitado }}
+      accessibilityState={{ disabled: !!desabilitado, busy: !!carregando }}
       style={({ pressed }) => ({
         minHeight: TOQUE_MINIMO,
         paddingHorizontal: variante === "texto" ? espaco[2] : espaco[5],
@@ -39,12 +68,16 @@ export function Botao({ texto, aoTocar, variante = "primario", icone: Icone, des
         opacity: desabilitado ? 0.4 : pressed ? 0.8 : 1,
       })}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: espaco[2] }}>
-        {Icone ? <Icone size={18} color={corTexto} strokeWidth={2} /> : null}
-        <Texto variante="corpoForte" cor={corTexto}>
-          {texto}
-        </Texto>
-      </View>
+      {carregando ? (
+        <ActivityIndicator color={corTexto} />
+      ) : (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: espaco[2] }}>
+          {Icone ? <Icone size={18} color={corTexto} strokeWidth={2} /> : null}
+          <Texto variante="corpoForte" cor={corTexto}>
+            {texto}
+          </Texto>
+        </View>
+      )}
     </Pressable>
   );
 }

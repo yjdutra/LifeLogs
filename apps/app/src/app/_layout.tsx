@@ -3,15 +3,16 @@ import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
 import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { Inter_800ExtraBold } from "@expo-google-fonts/inter/800ExtraBold";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 
-import { DadosProvider } from "@/estado/DadosProvider";
-import { FolhaDescricaoAvulso } from "@/folhas/Folhas";
+import { criarQueryClient } from "@/api/consultas";
+import { SessaoProvider, useSessao } from "@/estado/SessaoProvider";
 import { TemaProvider, useTema } from "@/tema/TemaProvider";
 import { FeedbackProvider } from "@/ui/Feedback";
 
@@ -26,17 +27,17 @@ export default function RaizLayout() {
     Inter_800ExtraBold,
   });
 
-  useEffect(() => {
-    if (carregadas || erro) SplashScreen.hideAsync().catch(() => undefined);
-  }, [carregadas, erro]);
+  const [consultas] = useState(criarQueryClient);
 
   // Sem a fonte, segue com a do sistema em vez de travar na splash.
   if (!carregadas && !erro) return null;
 
   return (
-    <TemaProvider>
-      <Navegacao />
-    </TemaProvider>
+    <QueryClientProvider client={consultas}>
+      <TemaProvider>
+        <Navegacao />
+      </TemaProvider>
+    </QueryClientProvider>
   );
 }
 
@@ -67,14 +68,40 @@ function Navegacao() {
         {/* No web (só pré-visualização) o app ocupa a largura de um celular. */}
         <View style={Platform.OS === "web" ? larguraDeCelular : { flex: 1 }}>
           <FeedbackProvider>
-            <DadosProvider>
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
-              <FolhaDescricaoAvulso />
-            </DadosProvider>
+            <SessaoProvider>
+              <Pilha />
+            </SessaoProvider>
           </FeedbackProvider>
         </View>
       </View>
     </ThemeProvider>
+  );
+}
+
+/**
+ * Login ou app, pela sessão (§3.1). A splash fica até saber se há sessão: com refresh
+ * válido, o app abre direto em Hoje, sem piscar o Login.
+ */
+function Pilha() {
+  const { estado } = useSessao();
+  const { cores } = useTema();
+  const pronto = estado.fase !== "carregando";
+
+  useEffect(() => {
+    if (pronto) SplashScreen.hideAsync().catch(() => undefined);
+  }, [pronto]);
+
+  if (!pronto) return null;
+  const dentro = estado.fase === "dentro";
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }}>
+      <Stack.Protected guard={dentro}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!dentro}>
+        <Stack.Screen name="entrar" />
+      </Stack.Protected>
+    </Stack>
   );
 }
 

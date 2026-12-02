@@ -9,3 +9,6 @@ process.env.NODE_ENV = "test";
 // deles passa as opções (ou usa vi.stubEnv) no próprio teste.
 delete process.env.MCP_TOKEN;
 delete process.env.MCP_ALLOWED_HOSTS;
+// Idem para o e-mail do cadastro (testes passam `emailDeCadastro` no buildApp).
+delete process.env.SIGNUP_EMAIL;
+delete process.env.TRUST_PROXY_HOPS;

@@ -1,30 +1,34 @@
-import { Check, ChevronLeft, ChevronRight, Ellipsis, Flame, Moon, Repeat } from "lucide-react-native";
+import { router } from "expo-router";
+import { Check, ChevronLeft, ChevronRight, Flame, Moon, Pencil } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
+import { useCalendario } from "@/api/leituras";
 import { BarraMeta } from "@/componentes/BarraMeta";
 import { CalendarioOfensiva } from "@/componentes/CalendarioOfensiva";
 import { CardIncentivo } from "@/componentes/CardIncentivo";
 import { Chama } from "@/componentes/Chama";
 import { ContadorMes } from "@/componentes/ContadorMes";
-import { DificuldadeChip } from "@/componentes/DificuldadeChip";
 import { EstadoMotivacional } from "@/componentes/EstadoMotivacional";
 import { EstadoVazio } from "@/componentes/EstadoVazio";
 import { entradaMotivacao, HabitoLinha } from "@/componentes/Habitos";
 import { Mascote } from "@/componentes/Mascote";
-import type { DataCivil, EstadoDoDia, Habito, MesDoHistorico, OfensivaResumo, Recordes } from "@/dados/tipos";
+import { VinculosDoHabito } from "@/componentes/VinculosDoHabito";
+import type { DataCivil, DiaDoHistorico, EstadoDoDia, Habito, OfensivaResumo } from "@/dados/tipos";
 import { useDados } from "@/estado/DadosProvider";
-import { BotoesAvulso, FolhaDia } from "@/folhas/Folhas";
-import { diasAtivosEmLetras, mesDe, somarMeses, tituloDoMes } from "@/lib/datas";
+import { calendarioComHoje } from "@/estado/otimista";
+import { FolhaDia } from "@/folhas/DiaDaAgenda";
+import { BotoesAvulso } from "@/folhas/Folhas";
+import { diasAtivosEmLetras, indiceNaSemana, mesDe, somarMeses, tituloDoMes } from "@/lib/datas";
 import { motivacaoDoHabito } from "@/logica/motivacional";
 import { useTema } from "@/tema/TemaProvider";
 import { espaco } from "@/tema/tokens";
 import { Botao, BotaoIcone } from "@/ui/Botao";
 import { Card } from "@/ui/Card";
+import { EstadoErro, LinhasCarregando } from "@/ui/Estados";
 import { Pulsar } from "@/ui/movimento";
 import { Secao, Tela } from "@/ui/Tela";
 import { Texto } from "@/ui/Texto";
-import { router } from "expo-router";
 
 /**
  * Tela de ofensiva, cópia adaptada da do Duolingo (§3.5). O mesmo componente atende o
@@ -45,6 +49,7 @@ export function TelaOfensiva(props: TelaOfensivaProps) {
         <EstadoVazio
           expressao="sonolenta"
           titulo="Hábito não encontrado"
+          texto="Ele pode ter sido arquivado."
           acao={{ texto: "Ir para Hábitos", aoTocar: () => router.replace("/habitos") }}
         />
       </Tela>
@@ -57,13 +62,12 @@ export function TelaOfensiva(props: TelaOfensivaProps) {
       hoje={dados.hoje}
       habito={habito}
       ofensiva={fonte.ofensiva}
-      recordes={fonte.recordes}
-      historico={fonte.historico}
+      estadoHoje={fonte.semana.estados[indiceNaSemana(dados.hoje)]}
       folga={
         habito
           ? habito.folgaHoje && !habito.ofensiva.mantidaHoje
           : // conta sem hábitos não está "de folga": não há o que manter
-            dados.habitos.length > 0 && dados.habitos.every((h) => h.folgaHoje)
+            dados.geral.resumo.todosDeFolga
       }
       habitosDoDia={habito ? null : dados.habitos}
     />
@@ -74,16 +78,15 @@ function Conteudo({
   hoje,
   habito,
   ofensiva,
-  recordes,
-  historico,
+  estadoHoje,
   folga,
   habitosDoDia,
 }: {
   hoje: DataCivil;
   habito: Habito | undefined;
+  /** A ofensiva atual com o otimista de hoje (DadosProvider). */
   ofensiva: OfensivaResumo;
-  recordes: Recordes;
-  historico: MesDoHistorico[];
+  estadoHoje: EstadoDoDia | undefined;
   folga: boolean;
   habitosDoDia: Habito[] | null;
 }) {
@@ -91,10 +94,14 @@ function Conteudo({
   const { registrarAvulso } = useDados();
   const mesAtual = mesDe(hoje);
   const [mes, setMes] = useState(mesAtual);
-  const [diaAberto, setDiaAberto] = useState<{ data: DataCivil; estado: EstadoDoDia } | null>(null);
-  const todosOsDias = historico.flatMap((m) => m.dias);
-  const doMes = historico.find((m) => m.mes === mes);
+  const [diaAberto, setDiaAberto] = useState<DiaDoHistorico | null>(null);
+  const consulta = useCalendario(habito?.id ?? null, mes);
+  // O calendário vem do servidor; o dia de hoje e a ofensiva atual levam o otimista.
+  const calendario = consulta.data ? calendarioComHoje(consulta.data, hoje, ofensiva, estadoHoje) : undefined;
+  const doMes = calendario?.mes === mes ? calendario : undefined;
+  const recordes = calendario?.recordes;
   const mantida = ofensiva.mantidaHoje;
+  const recorde = calendario?.ofensiva.recorde ?? ofensiva.recorde;
 
   const incentivo: readonly [string, string, string] = folga
     ? ["Hoje é folga. ", "A ofensiva não quebra.", ""]
@@ -121,7 +128,11 @@ function Conteudo({
           </Texto>
         )
       }
-      direita={habito ? <BotaoIcone icone={Ellipsis} rotulo="Menu: Editar, Arquivar (em breve)" desabilitado /> : null}
+      direita={
+        habito ? (
+          <BotaoIcone icone={Pencil} rotulo="Editar hábito" aoTocar={() => router.push(`/habito/editar/${habito.id}`)} />
+        ) : null
+      }
     >
       {/* Hero */}
       <View
@@ -138,7 +149,7 @@ function Conteudo({
           </Texto>
         </View>
         <Pulsar gatilho={mantida}>
-          <Chama estado={!mantida ? "apagada" : ofensiva.recorde ? "recorde" : "acesa"} tamanho={96} />
+          <Chama estado={!mantida ? "apagada" : recorde ? "recorde" : "acesa"} tamanho={96} />
         </Pulsar>
       </View>
 
@@ -205,26 +216,27 @@ function Conteudo({
           corIcone="fogo"
           valor={doMes?.diasComMeta ?? 0}
           rotulo="Dias com meta"
-          selo={doMes?.recorde ? "Recorde" : undefined}
+          selo={doMes?.recordeDoMes ? "Recorde" : undefined}
         />
         <ContadorMes icone={Flame} corIcone="fogo" valor={doMes?.diasMantidos ?? 0} rotulo="Dias mantidos" />
       </View>
 
       <Card>
-        <CalendarioOfensiva
-          mes={mes}
-          dias={todosOsDias}
-          hoje={hoje}
-          aoTocarDia={(data) => {
-            const d = todosOsDias.find((x) => x.data === data);
-            if (d) setDiaAberto(d);
-          }}
-        />
-        {!doMes ? (
-          <Texto variante="legenda" cor="textoTerciario" alinhar="center">
-            Sem dados neste mês
-          </Texto>
-        ) : null}
+        {doMes ? (
+          <CalendarioOfensiva
+            mes={mes}
+            dias={doMes.dias}
+            hoje={hoje}
+            aoTocarDia={(data) => {
+              const d = doMes.dias.find((x) => x.data === data);
+              if (d && d.data <= hoje) setDiaAberto(d);
+            }}
+          />
+        ) : consulta.isError ? (
+          <EstadoErro aoTentar={() => void consulta.refetch()} />
+        ) : (
+          <LinhasCarregando quantas={5} />
+        )}
       </Card>
 
       {/* Recordes */}
@@ -233,12 +245,12 @@ function Conteudo({
         <View style={{ gap: espaco[2] }}>
           <LinhaRecorde
             rotulo="Maior ofensiva"
-            valor={`${recordes.maiorOfensiva} ${recordes.maiorOfensiva === 1 ? "dia" : "dias"}`}
+            valor={recordes ? `${recordes.maiorOfensiva} ${recordes.maiorOfensiva === 1 ? "dia" : "dias"}` : "—"}
           />
           <LinhaRecorde
             rotulo="Melhor semana"
             valor={
-              recordes.melhorSemana
+              recordes?.melhorSemana
                 ? `${recordes.melhorSemana.diasComMeta} de ${recordes.melhorSemana.diasAtivos}`
                 : "—"
             }
@@ -250,27 +262,19 @@ function Conteudo({
         <>
           <Secao titulo="O que conta para este hábito" />
           <Card>
-            <View style={{ gap: espaco[2] }}>
-              {habito.vinculos.map((v) => (
-                <View key={v.id} style={{ flexDirection: "row", alignItems: "center", gap: espaco[2], minHeight: 40 }}>
-                  <Texto style={{ flex: 1 }} numberOfLines={1}>
-                    {v.titulo}
-                  </Texto>
-                  {v.serie ? <Repeat size={14} color={cores.textoTerciario} /> : null}
-                  <DificuldadeChip nivel={v.dificuldade} />
-                </View>
-              ))}
-              <Botao texto="Vincular item ou série" variante="secundario" desabilitado dica="Chega com a API" />
-            </View>
+            <VinculosDoHabito habitoId={habito.id} />
           </Card>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Texto cor="textoSecundario">Dias ativos: {diasAtivosEmLetras(habito.diasAtivos)}</Texto>
-            <Botao texto="Editar" variante="texto" desabilitado dica="Chega com a API" />
+            <Botao texto="Editar" variante="texto" aoTocar={() => router.push(`/habito/editar/${habito.id}`)} />
           </View>
         </>
       ) : null}
 
-      <FolhaDia dia={diaAberto} aoFechar={() => setDiaAberto(null)} />
+      <FolhaDia
+        dia={diaAberto ? { ...diaAberto, meta: habito?.meta } : null}
+        aoFechar={() => setDiaAberto(null)}
+      />
     </Tela>
   );
 }

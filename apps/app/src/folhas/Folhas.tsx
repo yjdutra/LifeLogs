@@ -2,37 +2,101 @@ import { Repeat } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 
+import { dificuldadeParaApi, type Escopo } from "@/api/contrato";
+import { useEditarItem, useExcluirItem } from "@/api/mutacoes";
 import { DificuldadeChip } from "@/componentes/DificuldadeChip";
 import { Mascote } from "@/componentes/Mascote";
 import { SeloIA } from "@/componentes/SeloIA";
 import { StatusDoDia } from "@/componentes/StatusDoDia";
-import type { DataCivil, EstadoDoDia, Habito } from "@/dados/tipos";
+import type { DataCivil, Habito, Item, StatusDoItem } from "@/dados/tipos";
+import { useConexao } from "@/estado/Conexao";
 import { useDados } from "@/estado/DadosProvider";
-import { hora, legendaLonga } from "@/lib/datas";
+import { resumoDaRegra } from "@/formularios/repeticao";
+import { hora, legendaCurta } from "@/lib/datas";
 import { NIVEIS } from "@/logica/dificuldade";
 import { useTema } from "@/tema/TemaProvider";
 import { espaco, raio, TOQUE_MINIMO } from "@/tema/tokens";
 import { Botao } from "@/ui/Botao";
+import { Card } from "@/ui/Card";
 import { Folha } from "@/ui/Folha";
 import { Texto } from "@/ui/Texto";
 
+import { FolhaData, FolhaFormulario } from "./FormularioItem";
+
 /**
- * Folhas desta entrega. Item e Registro avulso funcionam (estado local); Dia, Escopo e
- * Formulário são só estrutura, à espera da API.
+ * Folhas da agenda: Item, Registro avulso, descrição do avulso e Escopo. O Formulário do
+ * item mora em FormularioItem.tsx; a folha Dia, em DiaDaAgenda.tsx.
  */
 
-const EM_BREVE = "Disponível quando o app falar com a API";
+export { FolhaFormulario };
 
-/** Folha Item (§3.10): detalhe e o botão primário grande. */
-export function FolhaItem({ itemId, aoFechar }: { itemId: string | null; aoFechar: () => void }) {
-  const { dados, habito, definirStatus } = useDados();
-  const { cores } = useTema();
-  const item = dados.itens.find((i) => i.id === itemId);
+/** Folha Item (§3.10): detalhe, o botão primário grande e as ações da ocorrência. */
+export function FolhaItem({
+  item,
+  hoje,
+  aoMudarStatus,
+  aoFechar,
+}: {
+  item: Item | null;
+  /** Padrão: o hoje dos dados. */
+  hoje?: DataCivil;
+  aoMudarStatus: (status: StatusDoItem) => void;
+  aoFechar: () => void;
+}) {
   if (!item) return <Folha visivel={false} aoFechar={aoFechar}>{null}</Folha>;
-  const quando =
-    item.inicio === undefined
-      ? "Hoje · sem horário"
-      : `Hoje · ${hora(item.inicio)}${item.fim !== undefined ? `–${hora(item.fim)}` : ""}`;
+  return <FolhaItemAberta key={item.chave} item={item} hoje={hoje} aoMudarStatus={aoMudarStatus} aoFechar={aoFechar} />;
+}
+
+type ModoDoItem = null | "editar" | "mover" | "escopoExcluir" | "confirmarExclusao";
+
+function FolhaItemAberta({
+  item,
+  hoje,
+  aoMudarStatus,
+  aoFechar,
+}: {
+  item: Item;
+  hoje?: DataCivil;
+  aoMudarStatus: (status: StatusDoItem) => void;
+  aoFechar: () => void;
+}) {
+  const { dados, habito } = useDados();
+  const { cores } = useTema();
+  const [modo, setModo] = useState<ModoDoItem>(null);
+  const editar = useEditarItem();
+  const excluir = useExcluirItem();
+  const offline = !!useConexao()?.offline;
+  const diaDeHoje = hoje ?? dados.hoje;
+
+  if (modo === "editar") return <FolhaFormulario visivel item={item} aoFechar={aoFechar} />;
+
+  const links = item.vinculos.map((v) => ({ habitId: v.habitoId, difficulty: dificuldadeParaApi(v.dificuldade) }));
+  const naOcorrencia = item.serie ? { scope: "this" as const, occurrenceDate: item.dataOriginal } : {};
+  const fecharDepois = (p: Promise<unknown>) =>
+    p.then(aoFechar, () => setModo(null)); // erro: o toast vem da mutação; a folha fica
+  const mover = (data: DataCivil) =>
+    fecharDepois(editar.mutateAsync({ id: item.id, edicao: { pedido: { ...naOcorrencia, date: data }, links } }));
+  const converter = () =>
+    fecharDepois(
+      editar.mutateAsync({
+        id: item.id,
+        edicao: { pedido: {}, links, converterPara: item.tipo === "evento" ? "activity" : "event" },
+      }),
+    );
+  const apagar = (escopo: Escopo) =>
+    fecharDepois(excluir.mutateAsync({ id: item.id, escopo, dataOriginal: item.serie ? item.dataOriginal : undefined }));
+
+  const dia = item.data === diaDeHoje ? "Hoje" : legendaCurta(item.data);
+  const quando = item.diaInteiro
+    ? `${dia} · dia inteiro`
+    : item.inicio === undefined
+      ? `${dia} · sem horário`
+      : `${dia} · ${hora(item.inicio)}${item.fim !== undefined ? `–${hora(item.fim)}` : ""}`;
+  const futuro = item.data > diaDeHoje;
+  const dicaFuturo = futuro ? "Ainda não chegou" : undefined;
+  const ocupado = editar.isPending || excluir.isPending;
+  const outro = item.tipo === "evento" ? "atividade" : "evento";
+
   return (
     <Folha visivel aoFechar={aoFechar} titulo={item.titulo}>
       <View style={{ flexDirection: "row", gap: espaco[2], alignItems: "center", flexWrap: "wrap" }}>
@@ -42,6 +106,12 @@ export function FolhaItem({ itemId, aoFechar }: { itemId: string | null; aoFecha
         </Texto>
         {item.serie ? <Repeat size={14} color={cores.textoSecundario} strokeWidth={2} /> : null}
       </View>
+      {item.regra ? (
+        <Texto variante="legenda" cor="textoSecundario">
+          {resumoDaRegra(item.regra)}
+        </Texto>
+      ) : null}
+      {item.descricao ? <Texto cor="textoSecundario">{item.descricao}</Texto> : null}
       {item.vinculos.map((v) => {
         const h = habito(v.habitoId);
         if (!h) return null;
@@ -53,14 +123,16 @@ export function FolhaItem({ itemId, aoFechar }: { itemId: string | null; aoFecha
           </View>
         );
       })}
-      {item.criadoPorIA ? <SeloIA compacto={false} agente="Organizador pessoal" quando="2 dez." /> : null}
+      {item.criadoPorIA ? <SeloIA compacto={false} agente="Organizador pessoal" /> : null}
       <StatusDoDia status={item.status} tipo={item.tipo} />
       {item.tipo === "atividade" ? (
         <Botao
           texto={item.status === "concluida" ? "Desfazer" : "Concluir"}
           variante={item.status === "concluida" ? "secundario" : "primario"}
+          desabilitado={futuro}
+          dica={dicaFuturo}
           aoTocar={() => {
-            definirStatus(item.id, item.status === "concluida" ? "pendente" : "concluida");
+            aoMudarStatus(item.status === "concluida" ? "pendente" : "concluida");
             aoFechar();
           }}
         />
@@ -69,8 +141,10 @@ export function FolhaItem({ itemId, aoFechar }: { itemId: string | null; aoFecha
           <View style={{ flex: 1 }}>
             <Botao
               texto="Fui"
+              desabilitado={futuro}
+              dica={dicaFuturo}
               aoTocar={() => {
-                definirStatus(item.id, item.status === "fui" ? "pendente" : "fui");
+                aoMudarStatus(item.status === "fui" ? "pendente" : "fui");
                 aoFechar();
               }}
             />
@@ -79,19 +153,78 @@ export function FolhaItem({ itemId, aoFechar }: { itemId: string | null; aoFecha
             <Botao
               texto="Não fui"
               variante="secundario"
+              desabilitado={futuro}
+              dica={dicaFuturo}
               aoTocar={() => {
-                definirStatus(item.id, item.status === "naoFui" ? "pendente" : "naoFui");
+                aoMudarStatus(item.status === "naoFui" ? "pendente" : "naoFui");
                 aoFechar();
               }}
             />
           </View>
         </View>
       )}
-      <View style={{ gap: 0 }}>
-        {["Editar", "Mover para outro dia", "Cancelar esta ocorrência", "Converter", "Excluir"].map((a) => (
-          <Botao key={a} texto={a} variante="texto" desabilitado dica={EM_BREVE} />
-        ))}
-      </View>
+      {modo === "confirmarExclusao" ? (
+        <Card>
+          <Texto variante="corpoForte">Excluir {item.titulo}?</Texto>
+          <Texto variante="legenda" cor="textoSecundario" style={{ marginTop: espaco[1] }}>
+            Os pontos já ganhos ficam no histórico.
+          </Texto>
+          <View style={{ flexDirection: "row", gap: espaco[2], marginTop: espaco[3] }}>
+            <View style={{ flex: 1 }}>
+              <Botao texto="Cancelar" variante="secundario" aoTocar={() => setModo(null)} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Botao texto="Excluir" perigo carregando={excluir.isPending} aoTocar={() => void apagar("all")} />
+            </View>
+          </View>
+        </Card>
+      ) : (
+        <View style={{ gap: 0 }}>
+          <Botao texto="Editar" variante="texto" desabilitado={ocupado} aoTocar={() => setModo("editar")} />
+          <Botao texto="Mover para outro dia" variante="texto" desabilitado={ocupado} aoTocar={() => setModo("mover")} />
+          {item.serie ? (
+            <Botao
+              texto="Cancelar esta ocorrência"
+              variante="texto"
+              desabilitado={ocupado}
+              aoTocar={() => void apagar("this")}
+            />
+          ) : null}
+          <Botao
+            texto={`Converter em ${outro}${item.serie ? " (a série toda)" : ""}`}
+            variante="texto"
+            desabilitado={ocupado}
+            carregando={editar.isPending && modo === null}
+            aoTocar={() => void converter()}
+          />
+          <Botao
+            texto="Excluir"
+            variante="texto"
+            perigo
+            desabilitado={ocupado || (item.serie && offline)}
+            dica={item.serie && offline ? "Conecte-se para excluir a série" : undefined}
+            aoTocar={() => setModo(item.serie ? "escopoExcluir" : "confirmarExclusao")}
+          />
+        </View>
+      )}
+      <FolhaData
+        visivel={modo === "mover"}
+        titulo="Mover para"
+        hoje={diaDeHoje}
+        valor={item.data}
+        aoEscolher={(d) => {
+          if (d === item.data) setModo(null);
+          else void mover(d);
+        }}
+        aoFechar={() => setModo(null)}
+      />
+      <FolhaEscopo
+        visivel={modo === "escopoExcluir"}
+        excluir
+        carregando={excluir.isPending}
+        aoConfirmar={(escopo) => void apagar(escopo)}
+        aoFechar={() => setModo(null)}
+      />
     </Folha>
   );
 }
@@ -121,34 +254,6 @@ export function BotoesAvulso({ aoRegistrar }: { aoRegistrar: (n: (typeof NIVEIS)
         <DificuldadeChip key={n} nivel={n} modo="registrar" aoTocar={() => aoRegistrar(n)} />
       ))}
     </View>
-  );
-}
-
-const TEXTO_ESTADO: Record<EstadoDoDia, string> = {
-  metaBatida: "Meta batida",
-  ofensivaMantida: "Ofensiva mantida",
-  pendente: "Hoje, ainda sem registro",
-  nada: "Nada registrado",
-  inativo: "Folga",
-  antesDoInicio: "Antes do início do hábito",
-  futuro: "Ainda não chegou",
-};
-
-/** Folha Dia (estrutura): data e estado. A lista de itens do dia virá da API. */
-export function FolhaDia({
-  dia,
-  aoFechar,
-}: {
-  dia: { data: DataCivil; estado: EstadoDoDia } | null;
-  aoFechar: () => void;
-}) {
-  return (
-    <Folha visivel={!!dia} aoFechar={aoFechar} titulo={dia ? legendaLonga(dia.data) : undefined}>
-      {dia ? <Texto variante="corpoForte">{TEXTO_ESTADO[dia.estado]}</Texto> : null}
-      <Texto cor="textoSecundario">
-        Os itens do dia, com status editável e pontos, aparecem aqui quando o app falar com a API.
-      </Texto>
-    </Folha>
   );
 }
 
@@ -190,31 +295,33 @@ function CampoDescricao({ inicial, aoSalvar }: { inicial: string; aoSalvar: (tex
           fontSize: 15,
         }}
       />
-      <Texto variante="legenda" cor="textoSecundario">
-        A descrição fica no aparelho até o app falar com a API.
-      </Texto>
       <Botao texto="Salvar" aoTocar={() => aoSalvar(texto)} />
     </>
   );
 }
 
-/** Folha Escopo da série (estrutura, §3.10). */
+/** Folha Escopo da série (§3.10). Precisa de conexão. */
 export function FolhaEscopo({
   visivel,
   excluir,
   aoFechar,
+  aoConfirmar,
+  carregando,
 }: {
   visivel: boolean;
   excluir?: boolean;
   aoFechar: () => void;
+  aoConfirmar?: (escopo: Escopo) => void;
+  carregando?: boolean;
 }) {
   const { cores } = useTema();
-  const [escolha, setEscolha] = useState<"so" | "seguintes" | "todas">("so");
+  const offline = !!useConexao()?.offline;
+  const [escolha, setEscolha] = useState<Escopo>("this");
   const opcoes = [
-    { id: "so" as const, titulo: "Só esta", texto: "" },
-    { id: "seguintes" as const, titulo: "Esta e as seguintes", texto: "" },
+    { id: "this" as const, titulo: "Só esta", texto: "" },
+    { id: "following" as const, titulo: "Esta e as seguintes", texto: "" },
     {
-      id: "todas" as const,
+      id: "all" as const,
       titulo: "Todas",
       texto: "Horário e dias mudam só de hoje em diante; o passado fica como estava.",
     },
@@ -226,6 +333,8 @@ export function FolhaEscopo({
           key={o.id}
           onPress={() => setEscolha(o.id)}
           accessibilityRole="radio"
+          accessibilityLabel={o.titulo}
+          accessibilityHint={o.texto || undefined}
           accessibilityState={{ selected: escolha === o.id }}
           style={{
             minHeight: TOQUE_MINIMO + 8,
@@ -246,74 +355,15 @@ export function FolhaEscopo({
           ) : null}
         </Pressable>
       ))}
-      <Botao texto="Confirmar" desabilitado dica={EM_BREVE} />
-      <Botao texto="Cancelar" variante="texto" aoTocar={aoFechar} />
-    </Folha>
-  );
-}
-
-/** Formulário do item (estrutura): segmentado e título. Criar depende da API. */
-export function FolhaFormulario({
-  visivel,
-  tipoInicial = "atividade",
-  aoFechar,
-}: {
-  visivel: boolean;
-  tipoInicial?: "atividade" | "evento" | "avulso";
-  aoFechar: () => void;
-}) {
-  const { cores } = useTema();
-  const [tipo, setTipo] = useState(tipoInicial);
-  const [titulo, setTitulo] = useState("");
-  const tipos = [
-    { id: "atividade" as const, texto: "Atividade" },
-    { id: "evento" as const, texto: "Evento" },
-    { id: "avulso" as const, texto: "Avulso" },
-  ];
-  return (
-    <Folha visivel={visivel} aoFechar={aoFechar} titulo="Novo">
-      <View style={{ flexDirection: "row", backgroundColor: cores.chipFundo, borderRadius: raio.sm, padding: 3 }}>
-        {tipos.map((t) => (
-          <Pressable
-            key={t.id}
-            onPress={() => setTipo(t.id)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tipo === t.id }}
-            style={{
-              flex: 1,
-              minHeight: TOQUE_MINIMO,
-              borderRadius: raio.sm - 2,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: tipo === t.id ? cores.superficieElevada : "transparent",
-            }}
-          >
-            <Texto variante="legenda" peso={600} cor={tipo === t.id ? "texto" : "textoSecundario"}>
-              {t.texto}
-            </Texto>
-          </Pressable>
-        ))}
-      </View>
-      <TextInput
-        value={titulo}
-        onChangeText={setTitulo}
-        placeholder="Título"
-        placeholderTextColor={cores.textoTerciario}
-        accessibilityLabel="Título"
-        style={{
-          minHeight: TOQUE_MINIMO,
-          borderRadius: raio.sm,
-          borderWidth: 1,
-          borderColor: cores.borda,
-          paddingHorizontal: espaco[3],
-          color: cores.texto,
-          fontSize: 15,
-        }}
+      <Botao
+        texto={excluir ? "Excluir" : "Confirmar"}
+        perigo={excluir}
+        carregando={carregando}
+        desabilitado={!aoConfirmar || offline}
+        dica={offline ? "Conecte-se para mudar a série" : undefined}
+        aoTocar={aoConfirmar ? () => aoConfirmar(escolha) : undefined}
       />
-      <Texto variante="legenda" cor="textoTerciario">
-        Quando, repetição, hábitos e aviso entram com a API.
-      </Texto>
-      <Botao texto="Criar" desabilitado dica={EM_BREVE} />
+      <Botao texto="Cancelar" variante="texto" aoTocar={aoFechar} />
     </Folha>
   );
 }

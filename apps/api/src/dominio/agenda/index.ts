@@ -6,3 +6,7 @@ export * from "./escopo.js";
 export * from "./status.js";
 export * from "./conversao.js";
 export * from "./colunas.js";
+export * from "./api.js";
+export * from "./escrita.js";
+export * from "./leitura.js";
+export * from "./registros.js";
