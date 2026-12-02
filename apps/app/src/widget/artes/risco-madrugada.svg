@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Em risco, madrugada: polvo azul sonolento com lua e estrelas, sem fogo</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1B1F3B"/><stop offset="1" stop-color="#11142A"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><path fill="#FFE08A" d="M229.64 11.01 A11 11 0 1 0 240.01 26.56 A9.35 9.35 0 0 1 229.64 11.01 Z"/></g>
+      <g class="cena"><path fill="#FFFFFF" d="M142 17.2 L142.74 18.98 L144.66 19.13 L143.2 20.39 L143.65 22.27 L142 21.26 L140.35 22.27 L140.8 20.39 L139.34 19.13 L141.26 18.98 Z"/><path fill="#FFFFFF" d="M176 9.8 L176.58 11.2 L178.09 11.32 L176.94 12.31 L177.29 13.78 L176 12.99 L174.71 13.78 L175.06 12.31 L173.91 11.32 L175.42 11.2 Z"/><path fill="#FFFFFF" d="M244 53.8 L244.58 55.2 L246.09 55.32 L244.94 56.31 L245.29 57.78 L244 56.99 L242.71 57.78 L243.06 56.31 L241.91 55.32 L243.42 55.2 Z"/><path fill="#FFFFFF" d="M138 58 L138.53 59.27 L139.9 59.38 L138.86 60.28 L139.18 61.62 L138 60.9 L136.82 61.62 L137.14 60.28 L136.1 59.38 L137.47 59.27 Z"/></g>
+      <g class="mascote" transform="translate(152 36) scale(0.82)"><path fill="#5B8CFF" d="M12 56 C12 30 29 12 50 12 C71 12 88 30 88 56 L88 70 C88 80 84 90 78 90 C73 90 72 84 70 78 C68 88 64 94 58 94 C53 94 52 86 50 80 C48 86 47 94 42 94 C36 94 32 88 30 78 C28 84 27 90 22 90 C16 90 12 80 12 70 Z"/><ellipse cx="36" cy="28" rx="12" ry="7" fill="#FFFFFF" opacity="0.18"/><path d="M32 46 A7 6 0 0 0 46 46 Z" fill="#FFFFFF"/><ellipse cx="39" cy="49" rx="3" ry="2.5" fill="#1B1B22"/><path d="M31 46 L47 46" stroke="#1B1B22" stroke-width="2.5" stroke-linecap="round"/><path d="M54 46 A7 6 0 0 0 68 46 Z" fill="#FFFFFF"/><ellipse cx="61" cy="49" rx="3" ry="2.5" fill="#1B1B22"/><path d="M53 46 L69 46" stroke="#1B1B22" stroke-width="2.5" stroke-linecap="round"/></g>
+    </g>
+  </g>
+</svg>

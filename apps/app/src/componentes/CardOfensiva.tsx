@@ -21,8 +21,8 @@ export interface CardOfensivaProps {
 }
 
 /**
- * Variante "card" (aba Hábitos). Estático, como pede o widget; as variantes de widget
- * (2x2, 4x1) ficam para a entrega dos widgets.
+ * Variante "card" (aba Hábitos). Estático. O widget de ofensiva não usa este componente
+ * (src/widget).
  */
 export function CardOfensiva({
   escopo,

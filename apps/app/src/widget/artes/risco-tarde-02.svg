@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Em risco, tarde: fantasma ciano com lágrima e nuvem</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#BE185D"/><stop offset="1" stop-color="#9D174D"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><g transform="translate(222 22) scale(1)" fill="#FFFFFF"><circle cx="0" cy="0" r="7"/><circle cx="9" cy="-4" r="9"/><circle cx="19" cy="0" r="7"/><rect x="0" y="0" width="19" height="7"/></g><g transform="translate(140 14) scale(0.7)" fill="#FFFFFF"><circle cx="0" cy="0" r="7"/><circle cx="9" cy="-4" r="9"/><circle cx="19" cy="0" r="7"/><rect x="0" y="0" width="19" height="7"/></g></g>
+      <g class="mascote" transform="translate(152 34) scale(0.84)"><path fill="#3CC8F0" d="M18 50 C18 26 32 10 50 10 C68 10 82 26 82 50 L82 86 C82 93 76 95 72 90 L66 83 L58 91 C54 95 46 95 42 91 L34 83 L28 90 C24 95 18 93 18 86 Z"/><ellipse cx="36" cy="28" rx="12" ry="7" fill="#FFFFFF" opacity="0.18"/><ellipse cx="39" cy="46" rx="7" ry="9.5" fill="#FFFFFF"/><ellipse cx="39" cy="49" rx="3.6" ry="4.8" fill="#1B1B22"/><ellipse cx="61" cy="46" rx="7" ry="9.5" fill="#FFFFFF"/><ellipse cx="61" cy="49" rx="3.6" ry="4.8" fill="#1B1B22"/></g>
+      <g class="cena"><path transform="translate(181 80) scale(0.6)" fill="#FFFFFF" stroke="#1B1B22" stroke-width="2" d="M0 0 C4 6 6 9 6 12 A6 6 0 0 1 -6 12 C-6 9 -4 6 0 0 Z"/></g>
+    </g>
+  </g>
+</svg>

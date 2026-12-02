@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Em risco, tarde: triângulo amarelo suando sob sol forte</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C2410C"/><stop offset="1" stop-color="#9A3412"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><g><path d="M249 18 L255 18 M244.61 28.61 L248.85 32.85 M234 33 L234 39 M223.39 28.61 L219.15 32.85 M219 18 L213 18 M223.39 7.39 L219.15 3.15 M234 3 L234 -3 M244.61 7.39 L248.85 3.15" stroke="#FFD84D" stroke-width="2.6" stroke-linecap="round"/><circle cx="234" cy="18" r="11" fill="#FFD84D"/></g></g>
+      <g class="mascote" transform="translate(144 36) scale(0.82)"><path fill="#FFC83D" d="M50 10 C56 10 60 14 64 21 L91 72 C97 84 91 93 78 93 L22 93 C9 93 3 84 9 72 L36 21 C40 14 44 10 50 10 Z"/><ellipse cx="46" cy="34" rx="8" ry="5" fill="#FFFFFF" opacity="0.18"/><ellipse cx="39" cy="64" rx="7" ry="9.5" fill="#FFFFFF"/><ellipse cx="39" cy="67" rx="3.6" ry="4.8" fill="#1B1B22"/><ellipse cx="61" cy="64" rx="7" ry="9.5" fill="#FFFFFF"/><ellipse cx="61" cy="67" rx="3.6" ry="4.8" fill="#1B1B22"/></g>
+      <g class="cena"><path transform="translate(214 50) scale(0.9)" fill="#BAE6FD" d="M0 0 C4 6 6 9 6 12 A6 6 0 0 1 -6 12 C-6 9 -4 6 0 0 Z"/></g>
+    </g>
+  </g>
+</svg>

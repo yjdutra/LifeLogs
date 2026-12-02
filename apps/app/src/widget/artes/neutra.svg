@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Neutra (carregando, sem sessão, erro): mascote do app, roxo e sonolento, com Zz</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232325"/><stop offset="1" stop-color="#1A1A1B"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="mascote" transform="translate(150 34) scale(0.84)"><path fill="#A78BFA" d="M12 56 C12 30 29 12 50 12 C71 12 88 30 88 56 L88 70 C88 80 84 90 78 90 C73 90 72 84 70 78 C68 88 64 94 58 94 C53 94 52 86 50 80 C48 86 47 94 42 94 C36 94 32 88 30 78 C28 84 27 90 22 90 C16 90 12 80 12 70 Z"/><ellipse cx="36" cy="28" rx="12" ry="7" fill="#FFFFFF" opacity="0.18"/><path d="M32 46 A7 6 0 0 0 46 46 Z" fill="#FFFFFF"/><ellipse cx="39" cy="49" rx="3" ry="2.5" fill="#1B1B22"/><path d="M31 46 L47 46" stroke="#1B1B22" stroke-width="2.5" stroke-linecap="round"/><path d="M54 46 A7 6 0 0 0 68 46 Z" fill="#FFFFFF"/><ellipse cx="61" cy="49" rx="3" ry="2.5" fill="#1B1B22"/><path d="M53 46 L69 46" stroke="#1B1B22" stroke-width="2.5" stroke-linecap="round"/></g>
+      <g class="cena"><g fill="none" stroke="#A1A1AA" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M224 24 h9 l-9 10 h9"/><path d="M237 13 h6 l-6 7 h6"/></g></g>
+    </g>
+  </g>
+</svg>

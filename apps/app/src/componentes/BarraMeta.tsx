@@ -24,7 +24,7 @@ export interface BarraMetaProps {
 
 /**
  * Barra segmentada da meta do dia. Na meta batida fica toda verde-sucesso.
- * Estática (sem animação), pronta para widget.
+ * Estática (sem animação).
  */
 export function BarraMeta({
   pontos,

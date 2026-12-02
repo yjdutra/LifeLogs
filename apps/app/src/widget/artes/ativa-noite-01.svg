@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Ativa, noite: polvo amarelo sonolento com lua e estrelas</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1E2A5A"/><stop offset="1" stop-color="#141B3D"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><path fill="#FFE08A" d="M227.6 10.01 A12 12 0 1 0 238.92 26.98 A10.2 10.2 0 0 1 227.6 10.01 Z"/></g>
+      <g class="cena"><path fill="#FFFFFF" d="M142 14.6 L142.9 16.76 L145.23 16.95 L143.46 18.47 L144 20.75 L142 19.53 L140 20.75 L140.54 18.47 L138.77 16.95 L141.1 16.76 Z"/><path fill="#FFFFFF" d="M174 7.6 L174.63 9.13 L176.28 9.26 L175.03 10.33 L175.41 11.94 L174 11.08 L172.59 11.94 L172.97 10.33 L171.72 9.26 L173.37 9.13 Z"/><path fill="#FFFFFF" d="M200 20 L200.53 21.27 L201.9 21.38 L200.86 22.28 L201.18 23.62 L200 22.9 L198.82 23.62 L199.14 22.28 L198.1 21.38 L199.47 21.27 Z"/><path fill="#FFFFFF" d="M138 53.4 L138.69 55.05 L140.47 55.2 L139.11 56.36 L139.53 58.1 L138 57.17 L136.47 58.1 L136.89 56.36 L135.53 55.2 L137.31 55.05 Z"/><path fill="#FFFFFF" d="M244 51.6 L244.63 53.13 L246.28 53.26 L245.03 54.33 L245.41 55.94 L244 55.08 L242.59 55.94 L242.97 54.33 L241.72 53.26 L243.37 53.13 Z"/></g>
+      <g class="mascote" transform="translate(156 36) scale(0.82)"><path fill="#FFC83D" d="M12 56 C12 30 29 12 50 12 C71 12 88 30 88 56 L88 70 C88 80 84 90 78 90 C73 90 72 84 70 78 C68 88 64 94 58 94 C53 94 52 86 50 80 C48 86 47 94 42 94 C36 94 32 88 30 78 C28 84 27 90 22 90 C16 90 12 80 12 70 Z"/><ellipse cx="36" cy="28" rx="12" ry="7" fill="#FFFFFF" opacity="0.18"/><path d="M32 46 A7 6 0 0 0 46 46 Z" fill="#FFFFFF"/><ellipse cx="39" cy="49" rx="3" ry="2.5" fill="#1B1B22"/><path d="M31 46 L47 46" stroke="#1B1B22" stroke-width="2.5" stroke-linecap="round"/><path d="M54 46 A7 6 0 0 0 68 46 Z" fill="#FFFFFF"/><ellipse cx="61" cy="49" rx="3" ry="2.5" fill="#1B1B22"/><path d="M53 46 L69 46" stroke="#1B1B22" stroke-width="2.5" stroke-linecap="round"/></g>
+    </g>
+  </g>
+</svg>

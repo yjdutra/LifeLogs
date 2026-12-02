@@ -9,3 +9,6 @@ coverage/
 .env*
 !.env.example
 *.key
+
+# Compilação de módulos nativos locais
+apps/app/modules/*/android/build/

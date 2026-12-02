@@ -6,11 +6,12 @@ import { type ApiDeDados, hojeImediato, useApiDeDados } from "@/api/dados";
 import { ehErroDaApi, pedeRecarga, textoDoErro } from "@/api/erros";
 import type { Dados, Habito, StatusDoItem } from "@/dados/tipos";
 import { haptico } from "@/lib/haptico";
-import { useRelogio } from "@/lib/relogio";
+import { fusoDoUsuario, useRelogio } from "@/lib/relogio";
 import { PONTOS_DO_NIVEL } from "@/logica/dificuldade";
 import type { NivelDificuldade } from "@/tema/tokens";
 import { TelaCarregando, TelaErro } from "@/ui/Estados";
 import { useFeedback } from "@/ui/Feedback";
+import { mostrarNoWidget } from "@/widget/atualizar";
 
 import { ContextoConexao, type EstadoDaConexao } from "./Conexao";
 import { derivar, ESTADO_LOCAL_VAZIO, type EstadoLocal, podar, type RegistroAvulsoLocal } from "./otimista";
@@ -114,7 +115,7 @@ function DadosDoDia({ children }: { children: ReactNode }) {
   }
   return (
     <ContextoConexao.Provider value={conexao}>
-      <DadosComBase base={consulta.data} agoraMinutos={relogio.minutos} api={api} aoConfirmar={aoConfirmar}>
+      <DadosComBase base={consulta.data} agoraMinutos={relogio.minutos} api={api} aoConfirmar={aoConfirmar} widget>
         {children}
       </DadosComBase>
     </ContextoConexao.Provider>
@@ -140,6 +141,7 @@ function DadosComBase({
   agoraMinutos,
   api,
   aoConfirmar,
+  widget = false,
 }: {
   children: ReactNode;
   base: Dados;
@@ -149,6 +151,8 @@ function DadosComBase({
   api?: ApiDeDados;
   /** Depois de cada toque confirmado: recarregar o dia (e o resto que depende dele). */
   aoConfirmar?: () => Promise<void>;
+  /** Dados reais do dia: o widget de ofensiva acompanha (otimista e depois o servidor). */
+  widget?: boolean;
 }) {
   const feedback = useFeedback();
   const [local, setLocal] = useState<EstadoLocal>(ESTADO_LOCAL_VAZIO);
@@ -424,6 +428,17 @@ function DadosComBase({
       fecharDescricao,
     };
   }, [base, agoraMinutos, local, descrevendo, definirStatus, registrarAvulso, descreverAvulso, fecharDescricao]);
+
+  // Widget de ofensiva (§2.10): a cada mudança da ofensiva geral (toque otimista, resposta da
+  // API, dia novo ou volta da conexão), o widget redesenha com o que o app mostra.
+  const { hoje } = valor.dados;
+  const { dias, mantidaHoje } = valor.dados.geral.ofensiva;
+  const folgaHoje = valor.dados.geral.resumo.todosDeFolga;
+  const lidoEm = base.carregadoEm;
+  useEffect(() => {
+    if (!widget) return;
+    mostrarNoWidget({ data: hoje, fuso: fusoDoUsuario(), dias, mantidaHoje, folgaHoje, lidoEm: lidoEm ?? Date.now() });
+  }, [widget, hoje, dias, mantidaHoje, folgaHoje, lidoEm]);
 
   return <ContextoDados.Provider value={valor}>{children}</ContextoDados.Provider>;
 }

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Começar, manhã: polvo azul feliz com sol nascendo</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C8F25C"/><stop offset="1" stop-color="#A8E03A"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><g stroke="#FFD84D" stroke-width="3" stroke-linecap="round"><path d="M214 11 L214 4 M234.5 19.5 L239.5 14.5 M243 40 L250 40 M193.5 19.5 L188.5 14.5 M185 40 L178 40"/></g><circle cx="214" cy="40" r="24" fill="#FFD84D"/></g>
+      <g class="mascote" transform="translate(150 34) scale(0.82)"><path fill="#5B8CFF" d="M12 56 C12 30 29 12 50 12 C71 12 88 30 88 56 L88 70 C88 80 84 90 78 90 C73 90 72 84 70 78 C68 88 64 94 58 94 C53 94 52 86 50 80 C48 86 47 94 42 94 C36 94 32 88 30 78 C28 84 27 90 22 90 C16 90 12 80 12 70 Z"/><ellipse cx="36" cy="28" rx="12" ry="7" fill="#FFFFFF" opacity="0.18"/><path d="M33 48 Q39 38 45 48 M55 48 Q61 38 67 48" fill="none" stroke="#1B1B22" stroke-width="4" stroke-linecap="round"/></g>
+      <g class="cena"><g fill="#FFFFFF"><path transform="translate(142 28) scale(1)" d="M0 -6 C1 -1 1 -1 6 0 C1 1 1 1 0 6 C-1 1 -1 1 -6 0 C-1 -1 -1 -1 0 -6 Z"/><path transform="translate(172 20) scale(0.6)" d="M0 -6 C1 -1 1 -1 6 0 C1 1 1 1 0 6 C-1 1 -1 1 -6 0 C-1 -1 -1 -1 0 -6 Z"/><path transform="translate(242 84) scale(0.7)" d="M0 -6 C1 -1 1 -1 6 0 C1 1 1 1 0 6 C-1 1 -1 1 -6 0 C-1 -1 -1 -1 0 -6 Z"/></g></g>
+    </g>
+  </g>
+</svg>

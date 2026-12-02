@@ -26,7 +26,7 @@ const TEXTO: Record<"sm" | "md" | "lg", VarianteTexto | null> = {
   lg: "numeroGrande",
 };
 
-/** Anel de progresso do dia. Estático (vai para widget). */
+/** Anel de progresso do dia. Estático. */
 export function AnelDoDia({
   valor,
   pontos,

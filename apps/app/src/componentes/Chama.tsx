@@ -18,7 +18,7 @@ const GOTA =
 
 /**
  * Chama própria (§7.4): gradiente de fogo com gota interna clara, como no Duolingo.
- * Apagada = cinza. Recorde = anel de brilho estático. Sem animação (vai para widget).
+ * Apagada = cinza. Recorde = anel de brilho estático. Sem animação.
  */
 export function Chama({ estado, tamanho = 24 }: ChamaProps) {
   const { cores } = useTema();

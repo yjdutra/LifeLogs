@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Em risco, manhã: polvo amarelo sonolento com Zz e sol nascendo</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3B5BDB"/><stop offset="1" stop-color="#2B44B0"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><g><path d="M215 112 L208 112 M220.16 96.13 L214.49 92.02 M233.66 86.32 L231.49 79.66 M250.34 86.32 L252.51 79.66 M263.84 96.13 L269.51 92.02 M269 112 L276 112 M263.84 127.87 L269.51 131.98 M250.34 137.68 L252.51 144.34 M233.66 137.68 L231.49 144.34 M220.16 127.87 L214.49 131.98" stroke="#FFB547" stroke-width="3" stroke-linecap="round"/><circle cx="242" cy="112" r="22" fill="#FFB547"/></g></g>
+      <g class="mascote" transform="translate(144 34) scale(0.82)"><path fill="#FFC83D" d="M12 56 C12 30 29 12 50 12 C71 12 88 30 88 56 L88 70 C88 80 84 90 78 90 C73 90 72 84 70 78 C68 88 64 94 58 94 C53 94 52 86 50 80 C48 86 47 94 42 94 C36 94 32 88 30 78 C28 84 27 90 22 90 C16 90 12 80 12 70 Z"/><ellipse cx="36" cy="28" rx="12" ry="7" fill="#FFFFFF" opacity="0.18"/><path d="M32 46 A7 6 0 0 0 46 46 Z" fill="#FFFFFF"/><ellipse cx="39" cy="49" rx="3" ry="2.5" fill="#1B1B22"/><path d="M31 46 L47 46" stroke="#1B1B22" stroke-width="2.5" stroke-linecap="round"/><path d="M54 46 A7 6 0 0 0 68 46 Z" fill="#FFFFFF"/><ellipse cx="61" cy="49" rx="3" ry="2.5" fill="#1B1B22"/><path d="M53 46 L69 46" stroke="#1B1B22" stroke-width="2.5" stroke-linecap="round"/></g>
+      <g class="cena"><g fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M222 26 h9 l-9 10 h9"/><path d="M235 15 h6 l-6 7 h6"/></g></g>
+    </g>
+  </g>
+</svg>

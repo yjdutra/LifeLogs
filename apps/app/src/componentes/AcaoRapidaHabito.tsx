@@ -18,9 +18,9 @@ export interface AcaoRapidaHabitoProps {
 }
 
 /**
- * Um toque resolve o hábito (§4, widget Hábitos 2x2 e notificação de ofensiva em risco):
+ * Um toque resolve o hábito (§4 e notificação de ofensiva em risco):
  * "Concluir Duolingo" se há atividade vinculada pendente hoje, senão "+1" (avulso fácil).
- * Estático, sem animação nem gesto: vai para o widget.
+ * Estático, sem animação nem gesto.
  */
 export function AcaoRapidaHabito({ habito, proximoItemPendente: item, aoConcluir, aoRegistrar }: AcaoRapidaHabitoProps) {
   const { cores } = useTema();

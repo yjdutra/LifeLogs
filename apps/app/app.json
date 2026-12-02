@@ -2,7 +2,7 @@
   "expo": {
     "name": "LifeLogs",
     "slug": "lifelogs",
-    "version": "0.0.0",
+    "version": "1.0.0",
     "scheme": "lifelogs",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -15,7 +15,7 @@
     "android": {
       "package": "com.yjdutra.lifelogs",
       "adaptiveIcon": {
-        "backgroundColor": "#160F24",
+        "backgroundColor": "#222226",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -36,7 +36,26 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#0F0F10"
+          "backgroundColor": "#222226"
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Ofensiva",
+              "label": "Ofensiva",
+              "description": "Sua ofensiva do dia",
+              "minWidth": "110dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 1,
+              "resizeMode": "none",
+              "previewImage": "./assets/widget/previa-ofensiva.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
         }
       ],
       "./plugins/assinatura-release.js"

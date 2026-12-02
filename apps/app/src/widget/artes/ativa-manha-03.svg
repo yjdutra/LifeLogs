@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Ativa, manhã: flor amarela de óculos escuros com raios de sol</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE7D6"/><stop offset="1" stop-color="#FFCFAE"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><path fill="#FF9F5A" fill-opacity="0.32" d="M195 72 L257 72 L255.45 85.8 Z M195 72 L250.86 98.9 L243.47 110.66 Z M195 72 L233.66 120.47 L221.9 127.86 Z M195 72 L208.8 132.45 L195 134 Z M195 72 L181.2 132.45 L168.1 127.86 Z M195 72 L156.34 120.47 L146.53 110.66 Z M195 72 L139.14 98.9 L134.55 85.8 Z M195 72 L133 72 L134.55 58.2 Z M195 72 L139.14 45.1 L146.53 33.34 Z M195 72 L156.34 23.53 L168.1 16.14 Z M195 72 L181.2 11.55 L195 10 Z M195 72 L208.8 11.55 L221.9 16.14 Z M195 72 L233.66 23.53 L243.47 33.34 Z M195 72 L250.86 45.1 L255.45 58.2 Z"/></g>
+      <g class="mascote" transform="translate(152 30) scale(0.86)"><g fill="#FFC83D"><circle cx="50" cy="26" r="18"/><circle cx="72.52" cy="39" r="18"/><circle cx="72.52" cy="65" r="18"/><circle cx="50" cy="78" r="18"/><circle cx="27.48" cy="65" r="18"/><circle cx="27.48" cy="39" r="18"/><circle cx="50" cy="52" r="30"/></g><ellipse cx="40" cy="32" rx="10" ry="6" fill="#FFFFFF" opacity="0.18"/><path d="M33 52 Q39 42 45 52 M55 52 Q61 42 67 52" fill="none" stroke="#1B1B22" stroke-width="4" stroke-linecap="round"/><g><path d="M27 47 L16 43" stroke="#1B1B22" stroke-width="3" stroke-linecap="round"/><path d="M73 47 L84 43" stroke="#1B1B22" stroke-width="3" stroke-linecap="round"/><rect x="26" y="42" width="23" height="15" rx="6" fill="#1B1B22"/><rect x="51" y="42" width="23" height="15" rx="6" fill="#1B1B22"/><rect x="47" y="46" width="6" height="3" rx="1.5" fill="#1B1B22"/><path d="M30 46 L36 46 M55 46 L61 46" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round"/></g></g>
+    </g>
+  </g>
+</svg>

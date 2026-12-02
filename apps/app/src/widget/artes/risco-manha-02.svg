@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Em risco, manhã: quadrado rosa com xícara de café</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6741D9"/><stop offset="1" stop-color="#4C2BB0"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><g><path d="M138 88 C138 86 140 80 136 74" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/><path d="M147 81 C143 76 151 72 147 66" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/><path d="M160 86 C168 86 168 98 159 98" fill="none" stroke="#FFFFFF" stroke-width="3.2"/><path fill="#FFFFFF" d="M134 82 H160 V96 C160 104 154 109 147 109 C140 109 134 104 134 96 Z"/><ellipse cx="147" cy="83" rx="11" ry="2.6" fill="#7C4A2D"/></g></g>
+      <g class="mascote" transform="translate(168 40) scale(0.82)"><rect x="12" y="14" width="76" height="74" rx="22" fill="#F472B6"/><ellipse cx="36" cy="28" rx="12" ry="7" fill="#FFFFFF" opacity="0.18"/><ellipse cx="39" cy="50" rx="7" ry="9.5" fill="#FFFFFF"/><ellipse cx="39" cy="53" rx="3.6" ry="4.8" fill="#1B1B22"/><ellipse cx="61" cy="50" rx="7" ry="9.5" fill="#FFFFFF"/><ellipse cx="61" cy="53" rx="3.6" ry="4.8" fill="#1B1B22"/></g>
+    </g>
+  </g>
+</svg>

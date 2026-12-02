@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Em risco, manhã: gota amarela com despertador</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0E7C86"/><stop offset="1" stop-color="#0B5E66"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="mascote" transform="translate(134 30) scale(0.86)"><path fill="#FFC83D" d="M50 6 C64 26 84 44 84 64 C84 84 69 95 50 95 C31 95 16 84 16 64 C16 44 36 26 50 6 Z"/><ellipse cx="42" cy="40" rx="8" ry="5" fill="#FFFFFF" opacity="0.18"/><ellipse cx="39" cy="60" rx="7" ry="9.5" fill="#FFFFFF"/><ellipse cx="39" cy="63" rx="3.6" ry="4.8" fill="#1B1B22"/><ellipse cx="61" cy="60" rx="7" ry="9.5" fill="#FFFFFF"/><ellipse cx="61" cy="63" rx="3.6" ry="4.8" fill="#1B1B22"/></g>
+      <g class="cena"><g><path d="M217.75 58 L213.25 63.25" stroke="#F4473B" stroke-width="3" stroke-linecap="round"/><path d="M234.25 58 L238.75 63.25" stroke="#F4473B" stroke-width="3" stroke-linecap="round"/><circle cx="215.2" cy="34" r="5.7" fill="#F4473B"/><circle cx="236.8" cy="34" r="5.7" fill="#F4473B"/><rect x="224.5" y="26" width="3" height="5" fill="#F4473B"/><circle cx="226" cy="46" r="15" fill="#F4473B"/><circle cx="226" cy="46" r="10.8" fill="#FFFFFF"/><path d="M226 46 L226 38.5 M226 46 L231.7 46" stroke="#1B1B22" stroke-width="2" stroke-linecap="round"/><circle cx="226" cy="46" r="1.4" fill="#1B1B22"/></g></g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Ativa, noite: flor verde sonolenta com vaga-lumes e lua cheia</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0F3B45"/><stop offset="1" stop-color="#0A2830"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><circle cx="236" cy="18" r="9" fill="#FFE08A"/><circle cx="233" cy="15" r="2.2" fill="#F2CC66"/><circle cx="239" cy="21" r="1.6" fill="#F2CC66"/></g>
+      <g class="mascote" transform="translate(152 32) scale(0.84)"><g fill="#34D399"><circle cx="50" cy="26" r="18"/><circle cx="72.52" cy="39" r="18"/><circle cx="72.52" cy="65" r="18"/><circle cx="50" cy="78" r="18"/><circle cx="27.48" cy="65" r="18"/><circle cx="27.48" cy="39" r="18"/><circle cx="50" cy="52" r="30"/></g><ellipse cx="40" cy="32" rx="10" ry="6" fill="#FFFFFF" opacity="0.18"/><path d="M32 50 A7 6 0 0 0 46 50 Z" fill="#FFFFFF"/><ellipse cx="39" cy="53" rx="3" ry="2.5" fill="#1B1B22"/><path d="M31 50 L47 50" stroke="#1B1B22" stroke-width="2.5" stroke-linecap="round"/><path d="M54 50 A7 6 0 0 0 68 50 Z" fill="#FFFFFF"/><ellipse cx="61" cy="53" rx="3" ry="2.5" fill="#1B1B22"/><path d="M53 50 L69 50" stroke="#1B1B22" stroke-width="2.5" stroke-linecap="round"/></g>
+      <g class="cena"><circle cx="138" cy="30" r="5" fill="#FFE08A" fill-opacity="0.25"/><circle cx="138" cy="30" r="1.9" fill="#FFE08A"/><circle cx="144" cy="70" r="5" fill="#FFE08A" fill-opacity="0.25"/><circle cx="144" cy="70" r="1.9" fill="#FFE08A"/><circle cx="242" cy="60" r="5" fill="#FFE08A" fill-opacity="0.25"/><circle cx="242" cy="60" r="1.9" fill="#FFE08A"/><circle cx="192" cy="20" r="5" fill="#FFE08A" fill-opacity="0.25"/><circle cx="192" cy="20" r="1.9" fill="#FFE08A"/></g>
+    </g>
+  </g>
+</svg>

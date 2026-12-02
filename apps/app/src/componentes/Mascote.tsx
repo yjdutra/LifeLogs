@@ -5,8 +5,8 @@ import { type CorHabito, coresHabito } from "@/tema/tokens";
 
 /**
  * Blobs no estilo do OpenBot (decisão 2026-12-02): 6 formas × 8 cores × 3 expressões,
- * corpo liso e dois olhos ovais. Desenho estático (pronto para virar PNG no widget).
- * Mascote do app = blob roxo.
+ * corpo liso e dois olhos ovais. Desenho estático. Mascote do app = blob roxo (também na
+ * arte neutra do widget; as artes do widget são SVGs próprias em src/widget/artes).
  */
 
 export interface MascoteProps {

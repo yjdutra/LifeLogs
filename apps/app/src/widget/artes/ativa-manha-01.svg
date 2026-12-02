@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Ativa, manhã: gota ciano feliz com o sol nascendo</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF4CC"/><stop offset="1" stop-color="#FFE08A"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><circle cx="204" cy="62" r="44" fill="#FFB547" fill-opacity="0.3"/><circle cx="204" cy="62" r="33" fill="#FFB547"/></g>
+      <g class="mascote" transform="translate(150 30) scale(0.86)"><path fill="#3CC8F0" d="M50 6 C64 26 84 44 84 64 C84 84 69 95 50 95 C31 95 16 84 16 64 C16 44 36 26 50 6 Z"/><ellipse cx="42" cy="40" rx="8" ry="5" fill="#FFFFFF" opacity="0.18"/><path d="M33 62 Q39 52 45 62 M55 62 Q61 52 67 62" fill="none" stroke="#1B1B22" stroke-width="4" stroke-linecap="round"/></g>
+      <g class="cena"><g fill="#FFFFFF"><path transform="translate(140 24) scale(1)" d="M0 -6 C1 -1 1 -1 6 0 C1 1 1 1 0 6 C-1 1 -1 1 -6 0 C-1 -1 -1 -1 0 -6 Z"/><path transform="translate(240 22) scale(0.8)" d="M0 -6 C1 -1 1 -1 6 0 C1 1 1 1 0 6 C-1 1 -1 1 -6 0 C-1 -1 -1 -1 0 -6 Z"/><path transform="translate(234 88) scale(0.6)" d="M0 -6 C1 -1 1 -1 6 0 C1 1 1 1 0 6 C-1 1 -1 1 -6 0 C-1 -1 -1 -1 0 -6 Z"/></g></g>
+    </g>
+  </g>
+</svg>

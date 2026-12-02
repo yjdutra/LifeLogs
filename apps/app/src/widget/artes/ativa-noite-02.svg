@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Ativa, noite: quadrado ciano e gota rosa felizes com estrelas e confete</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2E1A5C"/><stop offset="1" stop-color="#1C1040"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><path fill="#FFE08A" d="M146 18.8 L146.85 20.84 L149.04 21.01 L147.37 22.44 L147.88 24.59 L146 23.44 L144.12 24.59 L144.63 22.44 L142.96 21.01 L145.15 20.84 Z"/><path fill="#FFE08A" d="M234 11.2 L234.74 12.98 L236.66 13.13 L235.2 14.39 L235.65 16.27 L234 15.26 L232.35 16.27 L232.8 14.39 L231.34 13.13 L233.26 12.98 Z"/><path fill="#FFE08A" d="M196 8 L196.53 9.27 L197.9 9.38 L196.86 10.28 L197.18 11.62 L196 10.9 L194.82 11.62 L195.14 10.28 L194.1 9.38 L195.47 9.27 Z"/></g>
+      <g class="cena"><rect x="161.5" y="34.7" width="5" height="2.6" rx="1" fill="#FFC83D" transform="rotate(30 164 36)"/><rect x="181.5" y="20.7" width="5" height="2.6" rx="1" fill="#F472B6" transform="rotate(-20 184 22)"/><rect x="209.5" y="28.7" width="5" height="2.6" rx="1" fill="#34D399" transform="rotate(45 212 30)"/><rect x="173.5" y="46.7" width="5" height="2.6" rx="1" fill="#3CC8F0" transform="rotate(70 176 48)"/><rect x="137.5" y="44.7" width="5" height="2.6" rx="1" fill="#F472B6" transform="rotate(-35 140 46)"/><rect x="239.5" y="38.7" width="5" height="2.6" rx="1" fill="#FFC83D" transform="rotate(15 242 40)"/></g>
+      <g class="mascote" transform="translate(136 50) scale(0.72)"><rect x="12" y="14" width="76" height="74" rx="22" fill="#3CC8F0"/><ellipse cx="36" cy="28" rx="12" ry="7" fill="#FFFFFF" opacity="0.18"/><path d="M33 52 Q39 42 45 52 M55 52 Q61 42 67 52" fill="none" stroke="#1B1B22" stroke-width="4" stroke-linecap="round"/></g>
+      <g class="mascote" transform="translate(188 42) scale(0.74)"><path fill="#F472B6" d="M50 6 C64 26 84 44 84 64 C84 84 69 95 50 95 C31 95 16 84 16 64 C16 44 36 26 50 6 Z"/><ellipse cx="42" cy="40" rx="8" ry="5" fill="#FFFFFF" opacity="0.18"/><path d="M33 62 Q39 52 45 62 M55 62 Q61 52 67 62" fill="none" stroke="#1B1B22" stroke-width="4" stroke-linecap="round"/></g>
+    </g>
+  </g>
+</svg>

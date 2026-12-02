@@ -19,7 +19,7 @@ const OPCOES: { id: PreferenciaAparencia; texto: string }[] = [
   { id: "escuro", texto: "Escuro" },
 ];
 
-/** Ajustes (§3.12). Funcionam Aparência e Conta (Sair); o resto é estrutura. */
+/** Ajustes (§3.12). Funcionam Aparência, Conta (Sair) e Widgets; o resto é estrutura. */
 export default function Ajustes() {
   const { cores, preferencia, definirPreferencia } = useTema();
   const { usuario, sair } = useSessao();
@@ -58,9 +58,6 @@ export default function Ajustes() {
             );
           })}
         </View>
-        <Texto variante="legenda" cor="textoTerciario" style={{ marginTop: espaco[2] }}>
-          Os widgets seguem a mesma escolha.
-        </Texto>
       </Card>
 
       <Secao titulo="Conta" />
@@ -81,19 +78,26 @@ export default function Ajustes() {
 
       <Secao titulo="Geral" />
       <Card estilo={{ paddingVertical: espaco[1] }}>
-        <Pressable
-          onPress={() => router.push("/ajustes/notificacoes")}
-          accessibilityRole="button"
-          style={{ flexDirection: "row", alignItems: "center", minHeight: TOQUE_MINIMO }}
-        >
-          <Texto style={{ flex: 1 }}>Notificações</Texto>
-          <ChevronRight size={20} color={cores.textoSecundario} />
-        </Pressable>
+        <LinhaDeNavegacao rotulo="Notificações" aoTocar={() => router.push("/ajustes/notificacoes")} />
         <Linha rotulo="Fuso horário" valor={fuso} />
-        <Linha rotulo="Widgets" valor="Em breve" />
+        <LinhaDeNavegacao rotulo="Widgets" aoTocar={() => router.push("/ajustes/widgets")} />
         <Linha rotulo="Versão" valor={Constants.expoConfig?.version ?? "—"} />
       </Card>
     </Tela>
+  );
+}
+
+function LinhaDeNavegacao({ rotulo, aoTocar }: { rotulo: string; aoTocar: () => void }) {
+  const { cores } = useTema();
+  return (
+    <Pressable
+      onPress={aoTocar}
+      accessibilityRole="button"
+      style={{ flexDirection: "row", alignItems: "center", minHeight: TOQUE_MINIMO }}
+    >
+      <Texto style={{ flex: 1 }}>{rotulo}</Texto>
+      <ChevronRight size={20} color={cores.textoSecundario} />
+    </Pressable>
   );
 }
 

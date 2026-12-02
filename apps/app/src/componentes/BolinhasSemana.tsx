@@ -23,7 +23,7 @@ const ROTULO: Record<EstadoBolinha, string> = {
   futuro: "ainda não chegou",
 };
 
-/** As 7 bolinhas da semana (estilo do widget de ofensiva). Estáticas. */
+/** As 7 bolinhas da semana. Estáticas. */
 export function BolinhasSemana({ dias, tamanho = 28 }: BolinhasSemanaProps) {
   const { cores } = useTema();
   const bolinhas = bolinhasDaSemana(dias);

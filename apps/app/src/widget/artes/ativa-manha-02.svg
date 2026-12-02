@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="110" viewBox="0 0 250 110">
+  <title>Ativa, manhã: fantasma rosa feliz com café e coração</title>
+  <defs>
+    <clipPath id="borda"><rect width="250" height="110" rx="20"/></clipPath>
+    <linearGradient id="fundo-degrade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E3FAEF"/><stop offset="1" stop-color="#C2F0D9"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#borda)">
+    <g id="fundo"><rect width="250" height="110" fill="url(#fundo-degrade)"/></g>
+    <g id="palco">
+      <g class="cena"><g><path d="M138 88 C138 86 140 80 136 74" fill="none" stroke="#5FBF96" stroke-width="2.4" stroke-linecap="round"/><path d="M147 81 C143 76 151 72 147 66" fill="none" stroke="#5FBF96" stroke-width="2.4" stroke-linecap="round"/><path d="M160 86 C168 86 168 98 159 98" fill="none" stroke="#FFFFFF" stroke-width="3.2"/><path fill="#FFFFFF" d="M134 82 H160 V96 C160 104 154 109 147 109 C140 109 134 104 134 96 Z"/><ellipse cx="147" cy="83" rx="11" ry="2.6" fill="#7C4A2D"/></g></g>
+      <g class="mascote" transform="translate(170 32) scale(0.82)"><path fill="#F472B6" d="M18 50 C18 26 32 10 50 10 C68 10 82 26 82 50 L82 86 C82 93 76 95 72 90 L66 83 L58 91 C54 95 46 95 42 91 L34 83 L28 90 C24 95 18 93 18 86 Z"/><ellipse cx="36" cy="28" rx="12" ry="7" fill="#FFFFFF" opacity="0.18"/><path d="M33 48 Q39 38 45 48 M55 48 Q61 38 67 48" fill="none" stroke="#1B1B22" stroke-width="4" stroke-linecap="round"/></g>
+      <g class="cena"><path transform="translate(235 16) scale(0.85)" fill="#F4473B" d="M0 4 C-1 0 -4 -3 -7 -3 C-11 -3 -12 1 -11 4 C-10 8 -4 11 0 15 C4 11 10 8 11 4 C12 1 11 -3 7 -3 C4 -3 1 0 0 4 Z"/></g>
+    </g>
+  </g>
+</svg>

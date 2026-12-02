@@ -16,7 +16,7 @@ export function useReduzirMovimento(): boolean {
 
 /**
  * Escala 1 → 1,15 → 1 em 300 ms quando `gatilho` passa a verdadeiro (ofensiva mantida, §8.3).
- * Fica fora dos componentes de widget: eles continuam estáticos e esta capa só existe no app.
+ * Fica fora dos componentes: eles continuam estáticos e esta capa envolve quem precisa.
  */
 export function Pulsar({ gatilho, children }: { gatilho: boolean; children: ReactNode }) {
   const escala = useRef(new Animated.Value(1)).current;

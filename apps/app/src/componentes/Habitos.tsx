@@ -17,7 +17,7 @@ import { SeloOfensiva } from "./SeloOfensiva";
 
 /**
  * Os três formatos de hábito do catálogo: CardHabito (aba Hábitos, estilo "Daily Goal"),
- * HabitoMini (faixa do Hoje, 148×120) e HabitoLinha (Ofensiva geral e widget de lista).
+ * HabitoMini (faixa do Hoje, 148×120) e HabitoLinha (Ofensiva geral).
  * Recebem o hábito com pontos e ofensiva prontos (do domínio).
  */
 
