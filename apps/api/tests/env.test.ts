@@ -47,6 +47,7 @@ describe("env", () => {
     vi.stubEnv("AUTH_SECRET", SEGREDO);
     vi.stubEnv("MCP_TOKEN", TOKEN);
     vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
+    vi.stubEnv("SIGNUP_EMAIL", "dono@exemplo.com");
 
     const env = await carregarEnv();
     expect(env.PORT).toBe(4000);
@@ -89,6 +90,7 @@ describe("env: chave e hosts do /mcp", () => {
     vi.stubEnv("AUTH_SECRET", SEGREDO);
       vi.stubEnv("MCP_TOKEN", TOKEN);
       vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
+      vi.stubEnv("SIGNUP_EMAIL", "dono@exemplo.com");
 
       const env = await carregarEnv();
       expect(env.MCP_TOKEN).toBe(TOKEN);
@@ -168,6 +170,7 @@ describe("env: AUTH_SECRET e CORS_ORIGINS", () => {
     vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
     vi.stubEnv("AUTH_SECRET", SEGREDO);
     vi.stubEnv("CORS_ORIGINS", undefined);
+    vi.stubEnv("SIGNUP_EMAIL", "dono@exemplo.com");
 
     const env = await carregarEnv();
     expect(env.AUTH_SECRET).toBe(SEGREDO);
@@ -194,6 +197,45 @@ describe("env: SIGNUP_EMAIL", () => {
   it("valor que não é e-mail falha na subida", async () => {
     vi.stubEnv("SIGNUP_EMAIL", "sem-arroba");
     await expect(carregarEnv()).rejects.toThrow(/SIGNUP_EMAIL precisa ser um e-mail/);
+  });
+
+  describe("em produção (repositório público: a URL e o código são conhecidos)", () => {
+    function producaoValida() {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("AUTH_SECRET", SEGREDO);
+      vi.stubEnv("MCP_TOKEN", TOKEN);
+      vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
+      vi.stubEnv("SIGNUP_EMAIL", "dono@exemplo.com");
+    }
+
+    it("sobe com SIGNUP_EMAIL definida (irmão positivo dos casos abaixo)", async () => {
+      producaoValida();
+      expect((await carregarEnv()).SIGNUP_EMAIL).toBe("dono@exemplo.com");
+    });
+
+    it.each([undefined, "", "   "])("recusa subir sem SIGNUP_EMAIL (%j)", async (valor) => {
+      producaoValida();
+      vi.stubEnv("SIGNUP_EMAIL", valor);
+      await expect(carregarEnv()).rejects.toThrow(/SIGNUP_EMAIL é obrigatória em produção/);
+    });
+
+    it("recusa o AUTH_SECRET padrão de desenvolvimento (está no código)", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("AUTH_SECRET", undefined);
+      const padraoDeDev = (await carregarEnv()).AUTH_SECRET;
+
+      producaoValida();
+      vi.stubEnv("AUTH_SECRET", padraoDeDev);
+      await expect(carregarEnv()).rejects.toThrow(/não pode ser o padrão público de desenvolvimento/);
+    });
+
+    it("fora de produção, o padrão de dev continua aceito", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("AUTH_SECRET", undefined);
+      const padraoDeDev = (await carregarEnv()).AUTH_SECRET;
+      vi.stubEnv("AUTH_SECRET", padraoDeDev);
+      expect((await carregarEnv()).AUTH_SECRET).toBe(padraoDeDev);
+    });
   });
 });
 

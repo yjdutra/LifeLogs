@@ -91,7 +91,8 @@ const envSchema = z
     // é ignorado. 0 = sem proxy: o IP é o da conexão. Nunca "confiar em todos".
     TRUST_PROXY_HOPS: z.preprocess(vazioEhAusente, z.coerce.number().int().min(0).max(10).default(0)),
     // Com ela, `POST /auth/signup` só aceita este e-mail (comparado normalizado): fecha a
-    // janela entre o deploy e o cadastro do dono. Ausente: qualquer e-mail (conta única).
+    // janela entre o deploy e o cadastro do dono. Obrigatória em produção; ausente em
+    // dev/test: qualquer e-mail (conta única).
     SIGNUP_EMAIL: z.preprocess(
       vazioEhAusente,
       z
@@ -123,6 +124,22 @@ const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ["AUTH_SECRET"],
         message: "AUTH_SECRET é obrigatória em produção (assina os tokens de login)",
+      });
+    } else if (dados.AUTH_SECRET === AUTH_SECRET_DE_DESENVOLVIMENTO) {
+      // O padrão de dev está no código (repositório público): quem o lê forja tokens.
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["AUTH_SECRET"],
+        message: "AUTH_SECRET de produção não pode ser o padrão público de desenvolvimento",
+      });
+    }
+    if (!dados.SIGNUP_EMAIL) {
+      // Sem ela, com o banco vazio (deploy novo, banco recriado), o primeiro estranho que
+      // achar a URL cria a conta única e, com ela, o que o agente do /mcp lê e grava.
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SIGNUP_EMAIL"],
+        message: "SIGNUP_EMAIL é obrigatória em produção (só o dono cria a conta)",
       });
     }
   });

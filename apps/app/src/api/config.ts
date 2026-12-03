@@ -3,8 +3,8 @@
  * - desenvolvimento (Expo Go por USB): padrão http://localhost:3340, com
  *   `adb reverse tcp:3340 tcp:3340` para o celular alcançar a API da máquina;
  * - APK: scripts/build-apk.sh passa a URL de produção.
+ * A URL de produção não mora no código: só entra no build, pelo ambiente.
  */
-export const URL_DE_PRODUCAO = "https://api-production-d1fe592d.up.railway.app";
 export const URL_PADRAO_DEV = "http://localhost:3340";
 
 /** Sem barra no fim, para juntar com caminhos que começam com "/". */

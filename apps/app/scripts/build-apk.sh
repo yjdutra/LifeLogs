@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # APK de release do LifeLogs, compilado nesta máquina (sem conta Expo).
 #
-#   apps/app/scripts/build-apk.sh            # API de produção
-#   EXPO_PUBLIC_API_URL=http://... apps/app/scripts/build-apk.sh
+#   EXPO_PUBLIC_API_URL=https://<sua-api> LIFELOGS_SEGREDOS=<pasta> apps/app/scripts/build-apk.sh
+#
+# As duas variáveis são obrigatórias: nem a URL de produção nem o caminho dos segredos
+# ficam no repositório.
 #
 # Segredos: nenhum aqui. O keystore e a senha ficam fora do repositório, na pasta
 # LIFELOGS_SEGREDOS (arquivos lifelogs-release.keystore e lifelogs-release.senha).
@@ -10,12 +12,12 @@
 set -euo pipefail
 
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SEGREDOS="${LIFELOGS_SEGREDOS:-$HOME/OpenBot/Agents/agent-4401e9c9-a58c-436e-a38d-cfc12c649115/segredos}"
+SEGREDOS="${LIFELOGS_SEGREDOS:?defina LIFELOGS_SEGREDOS (pasta com o keystore e a senha)}"
 KEYSTORE="$SEGREDOS/lifelogs-release.keystore"
 SENHA_ARQ="$SEGREDOS/lifelogs-release.senha"
 ALIAS="lifelogs"
 
-export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://api-production-d1fe592d.up.railway.app}"
+export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:?defina EXPO_PUBLIC_API_URL (endereço da API embutido no APK)}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export NODE_ENV=production
 # Só arm64 (o celular do usuário e quase todo Android atual): APK ~4x menor e build mais
