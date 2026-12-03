@@ -324,4 +324,4 @@ Next:
 
 ## License
 
-To be defined.
+[MIT](LICENSE) © 2026 yjdutra
