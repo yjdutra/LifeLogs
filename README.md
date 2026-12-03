@@ -2,6 +2,10 @@
 
 **A small calendar and habit tracker that leaves the hard thinking to AI agents.**
 
+<p align="center">
+  <img src="docs/readme/cover.webp" alt="LifeLogs screens: Habits, Today and a habit streak in dark mode" width="100%">
+</p>
+
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-24-5FA04E?logo=nodedotjs&logoColor=white)
 ![Fastify](https://img.shields.io/badge/Fastify-5-000000?logo=fastify&logoColor=white)
@@ -19,6 +23,7 @@ server that reaches the same domain rules as the app.
 ## Contents
 
 - [What it is](#what-it-is)
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Technical highlights](#technical-highlights)
@@ -52,6 +57,16 @@ The app follows a few design rules:
 
 > The app UI is in Brazilian Portuguese, and so are the domain identifiers. The HTTP and MCP
 > boundaries (routes, fields, tool names) are in English.
+
+## Screenshots
+
+All screenshots use the app's bundled sample data.
+
+| Today | Agenda | Habits | Habit streak |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/readme/screen-today-light.webp" alt="Today screen, light theme" width="200"> | <img src="docs/readme/screen-agenda-light.webp" alt="Agenda with the month calendar, light theme" width="200"> | <img src="docs/readme/screen-habits-light.webp" alt="Habits list with the overall streak, light theme" width="200"> | <img src="docs/readme/screen-streak-light.webp" alt="Streak screen of one habit, light theme" width="200"> |
+| <img src="docs/readme/screen-today-dark.webp" alt="Today screen, dark theme" width="200"> | <img src="docs/readme/screen-agenda-dark.webp" alt="Agenda with the month calendar, dark theme" width="200"> | <img src="docs/readme/screen-habits-dark.webp" alt="Habits list with the overall streak, dark theme" width="200"> | <img src="docs/readme/screen-streak-dark.webp" alt="Streak screen of one habit, dark theme" width="200"> |
+| The day at a glance: progress ring, habits and the timeline. | Month calendar and the day's items, resolved with one tap. | Overall streak, the week and each habit's daily goal. | A Duolingo-style streak with goal, calendar and records. |
 
 ## Features
 
@@ -94,6 +109,25 @@ The app follows a few design rules:
   **23 illustrations** in all.
 - When a state and period has several illustrations, the widget picks one at random and keeps
   it for the whole period, so it doesn't change on every refresh. Tapping the widget opens Today.
+
+<p align="center">
+  <img src="docs/readme/widget-strip.webp" alt="Four widget illustrations: streak kept, last chance, let's start and night" width="100%">
+</p>
+
+<details>
+<summary>All 23 widget illustrations</summary>
+<br>
+<p align="center">
+  <img src="docs/readme/widget-arts.webp" alt="The full catalog of 23 widget illustrations, by state and time of day" width="720">
+</p>
+</details>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/readme/app-icon.png" alt="LifeLogs app icon: the yellow mascot inside a streak ring" width="128"><br><sub>App icon: the mascot inside the day's ring</sub></td>
+    <td align="center" width="50%"><img src="docs/readme/screen-widget-settings.webp" alt="Widgets screen in Settings with the widget preview" width="200"><br><sub>Settings › Widgets, with a live preview</sub></td>
+  </tr>
+</table>
 
 ### Light and dark theme
 
