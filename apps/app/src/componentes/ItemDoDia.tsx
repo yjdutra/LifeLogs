@@ -1,4 +1,4 @@
-import { Repeat } from "lucide-react-native";
+import { Bell, Repeat } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
 import type { Habito, StatusDoItem, TipoDeItem } from "@/dados/tipos";
@@ -31,6 +31,8 @@ export interface ItemDoDiaProps {
   vinculos: readonly VinculoExibido[];
   serie: boolean;
   criadoPorIA: boolean;
+  /** Tem lembrete ("Avisar" ligado): sininho ao lado da hora. */
+  lembrete?: boolean;
   pendenteSync?: boolean;
   /** Evento: o check-in na linha só vale depois do início. */
   checkInHabilitado?: boolean;
@@ -92,6 +94,7 @@ export function ItemDoDia(props: ItemDoDiaProps) {
     vinculos,
     serie,
     criadoPorIA,
+    lembrete,
     pendenteSync,
     checkInHabilitado = true,
     legenda,
@@ -150,7 +153,7 @@ export function ItemDoDia(props: ItemDoDiaProps) {
         onPress={aoTocar}
         disabled={!aoTocar}
         accessibilityRole="button"
-        accessibilityLabel={`${titulo}${horaTexto ? `, ${horaTexto}` : ""}. Abrir detalhes`}
+        accessibilityLabel={`${titulo}${horaTexto ? `, ${horaTexto}` : ""}${lembrete && horaTexto ? ", com aviso" : ""}. Abrir detalhes`}
         style={({ pressed }) => ({
           flex: 1,
           paddingVertical: compacta ? espaco[1] : espaco[2],
@@ -160,11 +163,14 @@ export function ItemDoDia(props: ItemDoDiaProps) {
         })}
       >
         {horaTexto || legenda ? (
-          <View style={{ flexDirection: "row", gap: espaco[2] }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: espaco[2] }}>
             {horaTexto ? (
               <Texto variante="legenda" cor="textoSecundario" numerico>
                 {horaTexto}
               </Texto>
+            ) : null}
+            {horaTexto && lembrete ? (
+              <Bell size={12} color={cores.textoSecundario} strokeWidth={2.2} />
             ) : null}
             {legenda ? (
               <Texto variante="legenda" cor="textoSecundario">

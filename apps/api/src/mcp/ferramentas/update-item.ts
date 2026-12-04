@@ -1,6 +1,12 @@
-import { updateItemRequestSchema, updateItemResponseSchema } from "@lifelogs/shared";
+import {
+  dayResponseSchema,
+  type Occurrence,
+  updateItemRequestSchema,
+  updateItemResponseSchema,
+} from "@lifelogs/shared";
 import { z } from "zod";
-import { editarItem } from "../../dominio/agenda/index.js";
+import { agendaDoDia, editarItem } from "../../dominio/agenda/index.js";
+import type { ContextoDoUsuario } from "../../dominio/conta/index.js";
 import { validarSaida } from "../../lib/saida.js";
 import {
   dataDaOcorrenciaSchema,
@@ -8,11 +14,23 @@ import {
   escopoSchema,
   horaSchema,
   itemIdSchema,
+  lembreteDaEdicaoSchema,
   regraDaRepeticao,
   repeticaoSchema,
 } from "../entradas.js";
 import { definirFerramenta, registrador } from "../ferramenta.js";
-import { dia, linhaDoItem } from "../formato.js";
+import { dia, lembrete, linhaDaOcorrencia, linhaDoItem } from "../formato.js";
+
+/** A ocorrência `originalDate` do item, lida no dia em que ela está agora. */
+async function ocorrenciaDoItem(
+  ctx: ContextoDoUsuario,
+  itemId: string,
+  originalDate: string,
+  novaData: string | undefined,
+): Promise<Occurrence | undefined> {
+  const d = validarSaida(dayResponseSchema, await agendaDoDia(ctx, novaData ?? originalDate));
+  return d.items.find((o) => o.itemId === itemId && o.originalDate === originalDate);
+}
 
 export const updateItem = definirFerramenta({
   nome: "update_item",
@@ -22,7 +40,9 @@ export const updateItem = definirFerramenta({
     "date= da ocorrência) e scope: this (só esta), following (esta e as seguintes) ou all (todas). " +
     "\"all\" não mexe no passado: hora, dias e regra mudam de hoje em diante; título e descrição, em " +
     "todas. date = nova data DA OCORRÊNCIA escolhida (em following/all desloca a regra). " +
-    "startTime null = dia inteiro/sem hora; repeat null = deixa de repetir. Pode dividir a série " +
+    "startTime null = dia inteiro/sem hora; repeat null = deixa de repetir. reminderMinutesBefore " +
+    "(push no celular N min antes; null tira) segue o scope como o título; só com hora: para tirar " +
+    "a hora de item com lembrete, mande reminderMinutesBefore null junto. Pode dividir a série " +
     "(devolve os itemIds novos) e devolve as exceções que não acompanharam (avise o usuário). " +
     "Ocorrência registrada não vai para o futuro: desfaça antes. Hábitos: link_habit/unlink_habit.",
   entrada: {
@@ -36,6 +56,7 @@ export const updateItem = definirFerramenta({
     durationMinutes: z.number().int().min(1).nullable().optional(),
     durationDays: z.number().int().min(1).max(366).optional(),
     repeat: repeticaoSchema.nullable().optional(),
+    reminderMinutesBefore: lembreteDaEdicaoSchema.optional(),
   },
   tipo: "escrita",
   async executar(ctx, a) {
@@ -51,6 +72,12 @@ export const updateItem = definirFerramenta({
       `Alterado (escopo ${entrada.scope}): ` +
         (r.item ? linhaDoItem(r.item) : `itemId=${itemId} ficou sem ocorrências e foi apagado na divisão.`),
     ];
+    // Em "this" numa série, a linha do item mostra a série: a ocorrência tocada vem à parte,
+    // lida do domínio, com o lembrete e o horário que valem para ela.
+    if (entrada.scope === "this" && a.occurrenceDate && r.item?.recurrence) {
+      const ocorrencia = await ocorrenciaDoItem(ctx, itemId, a.occurrenceDate, a.date);
+      if (ocorrencia) linhas.push(`Esta ocorrência: ${linhaDaOcorrencia(ocorrencia).slice(2)}`);
+    }
     if (r.createdItems.length) {
       linhas.push(
         "Séries novas da divisão (use estes itemIds para as ocorrências delas):",
@@ -65,7 +92,10 @@ export const updateItem = definirFerramenta({
           (e) =>
             `- ${dia(e.originalDate)}` +
             (e.movedTo ? ` (estava movida para ${dia(e.movedTo.date)}${e.movedTo.startTime ? ` ${e.movedTo.startTime}` : ""})` : "") +
-            (e.title ? ` título próprio "${e.title}"` : ""),
+            (e.title ? ` título próprio "${e.title}"` : "") +
+            (e.reminderMinutesBefore !== undefined
+              ? ` ${lembrete(e.reminderMinutesBefore) ?? "sem lembrete"} próprio`
+              : ""),
         ),
       );
     }

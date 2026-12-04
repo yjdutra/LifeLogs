@@ -1,4 +1,4 @@
-import { Repeat } from "lucide-react-native";
+import { Bell, Repeat } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 
@@ -14,6 +14,7 @@ import { useDados } from "@/estado/DadosProvider";
 import { resumoDaRegra } from "@/formularios/repeticao";
 import { hora, legendaCurta } from "@/lib/datas";
 import { NIVEIS } from "@/logica/dificuldade";
+import { textoDoLembrete } from "@/logica/lembrete";
 import { useTema } from "@/tema/TemaProvider";
 import { espaco, raio, TOQUE_MINIMO } from "@/tema/tokens";
 import { Botao } from "@/ui/Botao";
@@ -110,6 +111,14 @@ function FolhaItemAberta({
         <Texto variante="legenda" cor="textoSecundario">
           {resumoDaRegra(item.regra)}
         </Texto>
+      ) : null}
+      {item.lembrete != null && item.inicio !== undefined ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: espaco[1] }}>
+          <Bell size={14} color={cores.textoSecundario} strokeWidth={2} />
+          <Texto variante="legenda" cor="textoSecundario">
+            {textoDoLembrete(item.lembrete)}
+          </Texto>
+        </View>
       ) : null}
       {item.descricao ? <Texto cor="textoSecundario">{item.descricao}</Texto> : null}
       {item.vinculos.map((v) => {

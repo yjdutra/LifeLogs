@@ -92,6 +92,7 @@ function descartadasParaApi(lista: readonly Excecao[]): DiscardedException[] {
         : null,
       title: e.titulo,
       description: e.descricao,
+      ...(e.lembrete ? { reminderMinutesBefore: e.lembrete.minutos } : {}),
     }));
 }
 
@@ -107,6 +108,7 @@ export async function criarItem(ctx: ContextoDoUsuario, entrada: CreateItemReque
     duracaoMinutos: entrada.durationMinutes,
     duracaoDias: entrada.durationDays,
     recorrencia: entrada.recurrence === null ? null : regraDaApi(entrada.recurrence),
+    lembreteMinutosAntes: entrada.reminderMinutesBefore,
   });
   return emTransacao(async (tx) => {
     await exigirHabitosParaVinculo(tx, ctx, entrada.links.map((l) => l.habitId));
@@ -148,6 +150,7 @@ function mudancasDaApi(e: UpdateItemRequest): MudancasDoItem {
   if (e.durationMinutes !== undefined) m.duracaoMinutos = e.durationMinutes;
   if (e.durationDays !== undefined) m.duracaoDias = e.durationDays;
   if (e.recurrence !== undefined) m.recorrencia = e.recurrence === null ? null : regraDaApi(e.recurrence);
+  if (e.reminderMinutesBefore !== undefined) m.lembreteMinutosAntes = e.reminderMinutesBefore;
   return m;
 }
 

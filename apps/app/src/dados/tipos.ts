@@ -184,6 +184,8 @@ export interface Item {
   /** Ocorrência movida ("só esta"). */
   movida?: boolean;
   criadoPorIA: boolean;
+  /** Lembrete: minutos antes do início (0 = na hora); `null`/ausente = sem lembrete. */
+  lembrete?: number | null;
   pendenteSync?: boolean;
 }
 

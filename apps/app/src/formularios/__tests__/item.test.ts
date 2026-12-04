@@ -73,7 +73,7 @@ describe("validação", () => {
 });
 
 describe("pedido para a API", () => {
-  it("Enter com só o título: atividade de hoje, sem hora, sem repetição (e sem `notify`, que a API não tem)", () => {
+  it("Enter com só o título: atividade de hoje, sem hora, sem repetição e sem lembrete", () => {
     expect(pedidoDeCriacao({ ...novo(), titulo: "  Comprar pão " })).toEqual({
       type: "activity",
       title: "Comprar pão",
@@ -85,6 +85,7 @@ describe("pedido para a API", () => {
       recurrence: null,
       links: [],
       cardId: null,
+      reminderMinutesBefore: null,
     });
   });
 
@@ -119,8 +120,8 @@ describe("pedido para a API", () => {
         { habitId: "h-ingles", difficulty: "easy" },
       ],
       cardId: null,
+      reminderMinutesBefore: null,
     });
-    expect(p).not.toHaveProperty("notify");
   });
 
   it("evento de dia inteiro: sem hora, 1 dia", () => {
@@ -133,6 +134,58 @@ describe("pedido para a API", () => {
     expect(temHora({ ...novo(), hora: "08:00" })).toBe(true);
     expect(temHora(novo("evento"))).toBe(true);
     expect(temHora({ ...novo("evento"), diaInteiro: true })).toBe(false);
+  });
+
+  describe("Avisar (reminderMinutesBefore)", () => {
+    const comHora = { ...novo(), titulo: "Duolingo", hora: "08:00" };
+
+    it("começa desligado: null na criação", () => {
+      expect(novo().lembrete).toBeNull();
+      expect(pedidoDeCriacao(comHora).reminderMinutesBefore).toBeNull();
+    });
+
+    it("ligado: os minutos escolhidos (0 = na hora), em atividade e evento", () => {
+      expect(pedidoDeCriacao({ ...comHora, lembrete: 10 }).reminderMinutesBefore).toBe(10);
+      expect(pedidoDeCriacao({ ...comHora, lembrete: 0 }).reminderMinutesBefore).toBe(0);
+      expect(pedidoDeCriacao({ ...novo("evento"), titulo: "Aula", lembrete: 30 }).reminderMinutesBefore).toBe(30);
+    });
+
+    it("sem hora vai null mesmo com o Avisar ligado (a API recusaria)", () => {
+      expect(pedidoDeCriacao({ ...novo(), titulo: "x", lembrete: 10 }).reminderMinutesBefore).toBeNull();
+      const diaInteiro = { ...novo("evento"), titulo: "Feriado", diaInteiro: true, lembrete: 10 };
+      expect(pedidoDeCriacao(diaInteiro).reminderMinutesBefore).toBeNull();
+    });
+
+    describe("na edição", () => {
+      const duolingo = dadosDeExemplo.itens.find((i) => i.id === "i-duolingo")!;
+      const serie = { data: HOJE, dataOriginal: HOJE, serie: true };
+      const semAviso = estadoDoItem({ ...duolingo, lembrete: null }, HOJE, 0);
+      const comAviso = estadoDoItem({ ...duolingo, lembrete: 15 }, HOJE, 0);
+
+      it("abre com o lembrete do item", () => {
+        expect(semAviso.lembrete).toBeNull();
+        expect(comAviso.lembrete).toBe(15);
+      });
+
+      it("ligar manda os minutos, com o escopo da série como os outros campos", () => {
+        const r = pedidoDeEdicao({ ...semAviso, lembrete: 10 }, semAviso, serie, "this");
+        expect(r.pedido).toEqual({ reminderMinutesBefore: 10, occurrenceDate: HOJE, scope: "this" });
+        const todas = pedidoDeEdicao({ ...semAviso, lembrete: 0 }, semAviso, serie, "all");
+        expect(todas.pedido).toEqual({ reminderMinutesBefore: 0, occurrenceDate: HOJE, scope: "all" });
+      });
+
+      it("desligar manda null; não mexer não manda nada", () => {
+        const r = pedidoDeEdicao({ ...comAviso, lembrete: null }, comAviso, serie, "following");
+        expect(r.pedido).toEqual({ reminderMinutesBefore: null, occurrenceDate: HOJE, scope: "following" });
+        const titulo = pedidoDeEdicao({ ...comAviso, titulo: "Duo" }, comAviso, serie, "this");
+        expect(titulo.pedido).not.toHaveProperty("reminderMinutesBefore");
+      });
+
+      it("tirar a hora de um item com lembrete manda null junto", () => {
+        const r = pedidoDeEdicao({ ...comAviso, hora: "" }, comAviso, serie, "this");
+        expect(r.pedido).toMatchObject({ startTime: null, reminderMinutesBefore: null });
+      });
+    });
   });
 
   describe("edição", () => {

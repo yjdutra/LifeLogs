@@ -61,6 +61,7 @@ export function colunasDoItem(i: Omit<ItemDeAgenda, "id">) {
     diaDaSemanaDoMes: c.diaDaSemanaDoMes,
     repetirAte: c.repetirAte ? paraData(c.repetirAte) : null,
     repetirVezes: c.repetirVezes,
+    lembreteMinutosAntes: i.lembreteMinutosAntes,
   };
 }
 
@@ -74,6 +75,8 @@ export function colunasDaExcecao(e: Excecao) {
     novaDuracaoMinutos: e.movida ? e.movida.duracaoMinutos : null,
     titulo: e.titulo,
     descricao: e.descricao,
+    lembreteProprio: e.lembrete !== null,
+    lembreteMinutosAntes: e.lembrete?.minutos ?? null,
   };
 }
 

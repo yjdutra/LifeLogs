@@ -74,6 +74,7 @@ function aplicarNoItem(item: Item, p: CamposDoItem): Item {
     diaInteiro: tipo === "evento" && inicio === undefined,
     regra: p.recurrence !== undefined ? (p.recurrence ? regraDaApi(p.recurrence) : null) : item.regra,
     serie: p.recurrence !== undefined ? p.recurrence !== null : item.serie,
+    lembrete: p.reminderMinutesBefore !== undefined ? p.reminderMinutesBefore : item.lembrete,
     vinculos: p.links
       ? p.links.map((h) => {
           const dificuldade = dificuldadeDaApi(h.difficulty);

@@ -63,6 +63,8 @@ function montar(
     descricao: excecao?.descricao ?? item.descricao,
     recorrente: item.recorrencia !== null,
     movida: excecao?.movida != null,
+    lembreteMinutosAntes:
+      horaInicio === null ? null : excecao?.lembrete ? excecao.lembrete.minutos : item.lembreteMinutosAntes,
   };
 }
 

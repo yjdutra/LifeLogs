@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "com.yjdutra.lifelogs",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#222226",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -56,6 +57,14 @@
               "updatePeriodMillis": 1800000
             }
           ]
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#7C3AED",
+          "defaultChannel": "lembretes"
         }
       ],
       "./plugins/assinatura-release.js"

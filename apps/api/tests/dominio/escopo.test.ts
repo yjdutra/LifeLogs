@@ -48,6 +48,7 @@ describe("editar só esta", () => {
       movida: { data: "2026-12-05", horaInicio: 600, duracaoMinutos: 60 },
       titulo: null,
       descricao: null,
+      lembrete: null,
     });
     expect(plano.registros).toEqual([
       { acao: "redatarPontos", dataOcorrencia: "2026-12-03", dataDosPontos: "2026-12-05" },
@@ -424,7 +425,7 @@ describe("excluir", () => {
   it("só esta: cancela a ocorrência e remove o registro dela", () => {
     expect(planejarExclusao(serie, [], [reg("2026-12-03"), reg("2026-12-02")], pedido("esta", "2026-12-03"))).toEqual({
       acao: "cancelarOcorrencia",
-      excecao: { dataOriginal: "2026-12-03", cancelada: true, movida: null, titulo: null, descricao: null },
+      excecao: { dataOriginal: "2026-12-03", cancelada: true, movida: null, titulo: null, descricao: null, lembrete: null },
       registros: [{ acao: "remover", dataOcorrencia: "2026-12-03" }],
     });
   });

@@ -18,6 +18,7 @@ Agenda
 - Séries: diária (ou a cada N dias), dias da semana, semanal, a cada N semanas, mensal no dia N, mensal na Nª ou última semana; fim nunca, numa data ou após N vezes.
 - Em série, update_item e delete_item pedem occurrenceDate e scope: this (só esta), following (esta e as seguintes), all (todas). "all" não mexe no passado: hora, dias e regra mudam de hoje em diante (a série se divide hoje); título e descrição mudam em todas. Quando update_item devolver ajustes que não acompanharam, avise o usuário.
 - Dia futuro não se registra. Ocorrência registrada não vai para o futuro: desfaça antes de mover.
+- Lembrete (reminderMinutesBefore em create_event, create_activity e update_item): push no celular do usuário N minutos antes do início (0 = na hora, até 1440); sem ele, nada é avisado (padrão null). Só item com hora: sem startTime é recusado, e tirar a hora de item com lembrete exige mandar reminderMinutesBefore null junto. Em série, segue o scope como o título (this = só esta ocorrência). O envio pode atrasar até ~1 min. As leituras mostram "lembrete N min antes" ou "lembrete na hora".
 
 Hábitos e pontos
 - Um item pode contar para vários hábitos, cada vínculo com a sua dificuldade: fácil (easy) 1 ponto, média (medium) 2, difícil (hard) 3. Concluir ou "fui" pontua em todos os hábitos do item; "não fui" só não pontua; desfazer tira os pontos.

@@ -76,6 +76,15 @@ export const itemLinkSchema = z.object({
 
 export const linkInputSchema = z.object({ habitId: idSchema, difficulty: difficultySchema });
 
+/** Lembrete máximo: um dia antes. */
+export const MAX_REMINDER_MINUTES = 1440;
+
+/**
+ * Lembrete por push N minutos antes do início (0 = na hora, até 1440). Só item com
+ * hora: sem `startTime`, o servidor recusa (422 `RULE_VIOLATION`).
+ */
+export const reminderMinutesSchema = z.number().int().min(0).max(MAX_REMINDER_MINUTES);
+
 /** O item (a série inteira, se for série). `date` = a primeira ocorrência. */
 export const itemSchema = z.object({
   id: idSchema,
@@ -90,6 +99,8 @@ export const itemSchema = z.object({
   /** Só evento de dia inteiro (série: sempre 1). */
   durationDays: z.number().int(),
   recurrence: recurrenceSchema.nullable(),
+  /** Lembrete da série (minutos antes do início); nulo = sem lembrete. */
+  reminderMinutesBefore: z.number().int().nullable(),
   links: z.array(itemLinkSchema),
   cardId: idSchema.nullable(),
   createdByAi: z.boolean(),
@@ -111,6 +122,8 @@ export const createItemRequestSchema = z.object({
   durationMinutes: z.number().int().min(1).nullable().default(null),
   durationDays: z.number().int().min(1).max(366).default(1),
   recurrence: recurrenceSchema.nullable().default(null),
+  /** Nulo (padrão) = sem lembrete. Exige `startTime`. */
+  reminderMinutesBefore: reminderMinutesSchema.nullable().default(null),
   links: z.array(linkInputSchema).max(20).default([]),
   cardId: idSchema.nullable().default(null),
 });
@@ -136,6 +149,12 @@ export const updateItemRequestSchema = z.object({
   durationDays: z.number().int().min(1).max(366).optional(),
   /** `null` = deixa de repetir. Não vale em `this`. */
   recurrence: recurrenceSchema.nullable().optional(),
+  /**
+   * `null` = sem lembrete. Segue o escopo como título e descrição: `this` vale só para a
+   * ocorrência, `following` a partir dela, `all` para a série. Exige hora (a do item, ou
+   * a da ocorrência em `this`): tirar a hora de item com lembrete pede `null` junto.
+   */
+  reminderMinutesBefore: reminderMinutesSchema.nullable().optional(),
 });
 
 /** Exceção (ocorrência movida ou com texto próprio) que não acompanhou a edição: avisar. */
@@ -150,6 +169,8 @@ export const discardedExceptionSchema = z.object({
     .nullable(),
   title: z.string().nullable(),
   description: z.string().nullable(),
+  /** Presente quando a ocorrência tinha lembrete próprio (nulo = estava sem lembrete). */
+  reminderMinutesBefore: z.number().int().nullable().optional(),
 });
 
 export const updateItemResponseSchema = z.object({
@@ -225,6 +246,11 @@ export const occurrenceSchema = z.object({
   links: z.array(itemLinkSchema),
   recurring: z.boolean(),
   recurrence: recurrenceSchema.nullable(),
+  /**
+   * Lembrete DESTA ocorrência (o próprio, em `this`, ou o da série); nulo = sem lembrete
+   * ou ocorrência sem hora.
+   */
+  reminderMinutesBefore: z.number().int().nullable(),
   moved: z.boolean(),
   createdByAi: z.boolean(),
   cardId: idSchema.nullable(),

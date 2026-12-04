@@ -319,6 +319,7 @@ function ItemDoDiaConectado({
       vinculos={vinculos}
       serie={item.serie}
       criadoPorIA={item.criadoPorIA}
+      lembrete={item.lembrete != null}
       pendenteSync={item.pendenteSync}
       checkInHabilitado={item.inicio === undefined || item.inicio <= agora}
       legenda={atrasado && referencia !== undefined ? haQuanto(agora - referencia) : undefined}

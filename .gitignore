@@ -9,6 +9,8 @@ coverage/
 .env*
 !.env.example
 *.key
+# Firebase do app Android: mora em LIFELOGS_SEGREDOS; o build-apk.sh copia para apps/app/ só durante o build
+google-services.json
 
 # Compilação de módulos nativos locais
 apps/app/modules/*/android/build/

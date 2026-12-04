@@ -78,6 +78,7 @@ export default function Agenda() {
               status={item.status}
               serie={item.serie}
               criadoPorIA={item.criadoPorIA}
+              lembrete={item.lembrete != null}
               pendenteSync={item.pendenteSync}
               vinculos={vinculosExibidos(item, dados.habitos)}
               checkInHabilitado={item.inicio === undefined || item.inicio <= dados.agoraMinutos}

@@ -242,6 +242,29 @@ describe("CHECKs novos: os lados que faltavam (qa, 2ª rodada)", () => {
     });
   });
 
+  it("lembrete (2026-12-04): 0–1440, só com hora; o próprio da exceção só com a marca e nunca em cancelada", async () => {
+    await expect(novoItem({ lembreteMinutosAntes: 1441 })).rejects.toThrow(/itens_lembrete_faixa_ck/);
+    await expect(novoItem({ lembreteMinutosAntes: -1 })).rejects.toThrow(/itens_lembrete_faixa_ck/);
+    await expect(novoItem({ horaInicio: null, duracaoMinutos: null, lembreteMinutosAntes: 10 })).rejects.toThrow(
+      /itens_lembrete_exige_hora_ck/,
+    );
+    const item = await novoItem({ frequencia: "diaria", lembreteMinutosAntes: 0 });
+    await novoItem({ lembreteMinutosAntes: 1440 });
+
+    const base = { itemId: item.id, dataOriginal: dia("2026-12-06") };
+    await expect(
+      prisma.excecaoDeOcorrencia.create({ data: { ...base, lembreteProprio: true, lembreteMinutosAntes: 2000 } }),
+    ).rejects.toThrow(/excecoes_lembrete_faixa_ck/);
+    await expect(
+      prisma.excecaoDeOcorrencia.create({ data: { ...base, lembreteMinutosAntes: 10 } }),
+    ).rejects.toThrow(/excecoes_lembrete_proprio_ck/);
+    await expect(
+      prisma.excecaoDeOcorrencia.create({ data: { ...base, cancelada: true, lembreteProprio: true } }),
+    ).rejects.toThrow(/excecoes_cancelada_sem_lembrete_ck/);
+    // Próprio "sem lembrete" (minutos nulos) é válido.
+    await prisma.excecaoDeOcorrencia.create({ data: { ...base, lembreteProprio: true, lembreteMinutosAntes: null } });
+  });
+
   it("desfeito pela UPDATE: marcar sem desligar é recusado; desfeita não volta a 'não conta'", async () => {
     const item = await novoItem();
     const reg = await prisma.registroDeOcorrencia.create({
@@ -295,6 +318,19 @@ describe("unicidades", () => {
     await novosPontos(reg.id);
     await novosPontos(reg.id, { habitoId: outro.id, dificuldade: "facil", pontos: 1 });
     await expect(novosPontos(reg.id)).rejects.toThrow(/Unique constraint/);
+  });
+});
+
+describe("notificações enviadas (dedupe dos lembretes)", () => {
+  it("uma por item + data original + tipo; some com o item", async () => {
+    const item = await novoItem();
+    const linha = { usuarioId, itemId: item.id, dataOriginal: dia("2026-12-01"), tipo: "lembrete" as const };
+    await prisma.notificacaoEnviada.create({ data: linha });
+    await expect(prisma.notificacaoEnviada.create({ data: linha })).rejects.toThrow(/Unique constraint/);
+    expect(await prisma.notificacaoEnviada.createMany({ data: [linha], skipDuplicates: true })).toEqual({ count: 0 });
+    await prisma.notificacaoEnviada.create({ data: { ...linha, dataOriginal: dia("2026-12-02") } });
+    await prisma.itemDeAgenda.delete({ where: { id: item.id } });
+    expect(await prisma.notificacaoEnviada.count({ where: { itemId: item.id } })).toBe(0);
   });
 });
 

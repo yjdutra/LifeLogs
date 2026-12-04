@@ -83,6 +83,7 @@ export function ListaDoDia({ data, comCabecalho = false }: { data: DataCivil; co
               vinculos={vinculosExibidos(i, dados.habitos)}
               serie={i.serie}
               criadoPorIA={i.criadoPorIA}
+              lembrete={i.lembrete != null}
               checkInHabilitado={!futuro}
               aoConcluir={futuro ? undefined : () => mudar(i, i.status === "concluida" ? semRegistro(i) : "concluida")}
               aoCheckIn={(v) => mudar(i, v ?? semRegistro(i))}

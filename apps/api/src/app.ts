@@ -5,13 +5,16 @@ import Fastify, {
   type FastifyRequest,
 } from "fastify";
 import { ZodError } from "zod";
+import { ligarRelogioDosLembretes } from "./lembretes.js";
 import { env } from "./lib/env.js";
 import { type CorpoDeErro, ErroDeDominio } from "./lib/erros.js";
+import { criarRemetenteFcm, type RemetenteDePush } from "./lib/fcm.js";
 import { ErroDeSaida } from "./lib/saida.js";
 import { rotasDoMcp } from "./mcp/plugin.js";
 import { rotasDaAgenda } from "./rotas/agenda.js";
 import { exigirLogin, type Relogio } from "./rotas/autenticacao.js";
 import { rotasDeConta, rotasPublicasDeConta } from "./rotas/conta.js";
+import { rotasDeDispositivos } from "./rotas/dispositivos.js";
 import { rotasDeHabitos } from "./rotas/habitos.js";
 import { rotasDoSistema } from "./rotas/sistema.js";
 
@@ -23,6 +26,27 @@ const REDACAO = {
   paths: ["headers.authorization", "*.headers.authorization"],
   censor: "[redigido]",
 };
+
+/** `DELETE /devices/<token>` → `/devices/[redigido]`: o token do aparelho nunca vai para o log. */
+export function urlSemToken(url: string): string {
+  return url.replace(/^(\/devices\/)(?!test(?:[?#]|$))[^?#]+/, "$1[redigido]");
+}
+
+/** O serializador de pedido padrão do Fastify, com a URL sem token de aparelho. */
+const SERIALIZADORES = {
+  req(request: FastifyRequest) {
+    return {
+      method: request.method,
+      url: urlSemToken(request.url),
+      host: request.host,
+      remoteAddress: request.ip,
+      remotePort: request.socket?.remotePort,
+    };
+  },
+};
+
+/** Tokens do FCM passam de 100 caracteres (o limite padrão de parâmetro do Fastify). */
+const MAX_TAMANHO_DE_PARAMETRO = 4096;
 
 /** Onde escrever o log (testes capturam as linhas). */
 export interface DestinoDoLog {
@@ -42,6 +66,13 @@ export interface OpcoesDoApp {
   emailDeCadastro?: string | null;
   /** Sobrepõe `TRUST_PROXY_HOPS` (testes). */
   saltosDeProxy?: number;
+  /**
+   * Quem envia os push (testes: um falso). Ausente: FCM pelo `FCM_SERVICE_ACCOUNT_JSON`;
+   * `null` = sem envio.
+   */
+  remetente?: RemetenteDePush | null;
+  /** Sobrepõe `LEMBRETES_ATIVOS` (o relógio de fundo). */
+  lembretesAtivos?: boolean;
 }
 
 /**
@@ -66,12 +97,13 @@ function cors(origens: ReadonlySet<string>) {
 }
 
 function opcoesDeLog(destino?: DestinoDoLog) {
-  if (destino) return { level: "trace", stream: destino, redact: REDACAO };
+  if (destino) return { level: "trace", stream: destino, redact: REDACAO, serializers: SERIALIZADORES };
   if (env.isTest) return false;
-  if (env.isProd) return { level: "info", redact: REDACAO };
+  if (env.isProd) return { level: "info", redact: REDACAO, serializers: SERIALIZADORES };
   return {
     level: "debug",
     redact: REDACAO,
+    serializers: SERIALIZADORES,
     // "SYS:" = hora local da máquina; sem ele o pino-pretty mostra UTC.
     transport: { target: "pino-pretty", options: { translateTime: "SYS:HH:MM:ss" } },
   };
@@ -86,6 +118,7 @@ export async function buildApp(opcoes: OpcoesDoApp = {}): Promise<FastifyInstanc
   const saltos = opcoes.saltosDeProxy ?? env.TRUST_PROXY_HOPS;
   const app = Fastify({
     logger: opcoesDeLog(opcoes.destinoDoLog),
+    routerOptions: { maxParamLength: MAX_TAMANHO_DE_PARAMETRO },
     ...(saltos > 0 ? { trustProxy: (_endereco: string, salto: number) => salto < saltos } : {}),
   });
 
@@ -133,6 +166,13 @@ export async function buildApp(opcoes: OpcoesDoApp = {}): Promise<FastifyInstanc
   });
 
   const relogio: Relogio = opcoes.relogio ?? (() => new Date());
+  const conta = env.FCM_SERVICE_ACCOUNT_JSON;
+  const remetente =
+    opcoes.remetente !== undefined ? opcoes.remetente : conta ? criarRemetenteFcm({ conta }) : null;
+  if (!remetente) {
+    // Sem valor nenhum no log: só o nome da variável.
+    app.log.warn("FCM_SERVICE_ACCOUNT_JSON ausente: lembretes e push de teste não serão enviados");
+  }
   app.decorateRequest("contexto", null);
   app.addHook("onRequest", cors(new Set(opcoes.origensCors ?? env.CORS_ORIGINS)));
 
@@ -146,7 +186,9 @@ export async function buildApp(opcoes: OpcoesDoApp = {}): Promise<FastifyInstanc
     await protegido.register(rotasDeConta);
     await protegido.register(rotasDeHabitos);
     await protegido.register(rotasDaAgenda);
+    await protegido.register(rotasDeDispositivos, { remetente });
   });
+  if (opcoes.lembretesAtivos ?? env.LEMBRETES_ATIVOS) ligarRelogioDosLembretes(app, { remetente, relogio });
   // /health fica fora do plugin: público, sem chave nem checagem de Host.
   // TODO(mcp): OAuth. Hoje o /mcp usa uma chave fixa (MCP_TOKEN, obrigatória em produção);
   // trocar por OAuth (refresh longo) que identifique o usuário.

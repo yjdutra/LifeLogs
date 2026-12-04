@@ -8,7 +8,7 @@ import {
   menorData,
   somarDias,
 } from "../datas/index.js";
-import { normalizarHorario, prepararItem } from "./item.js";
+import { normalizarHorario, prepararItem, problemaDoLembrete } from "./item.js";
 import {
   dataEfetiva,
   horarioDaOcorrencia,
@@ -29,6 +29,7 @@ import type {
   FimDaSerie,
   Horario,
   ItemDeAgenda,
+  LembreteProprio,
   RegistroDeOcorrencia,
   RegraDeRecorrencia,
 } from "./tipos.js";
@@ -45,8 +46,9 @@ import type {
  *     dia 30" arrastado de 30/11 para 01/12 vira "todo dia 1"). Exceções e registros
  *     seguem a ocorrência (`deslocarSerie`: diária e semanal andam `delta` dias; mensal
  *     vai para a data nova do mesmo mês relativo).
- *   - Título e descrição valem a partir da ocorrência escolhida ("seguintes") ou da
- *     série inteira ("todas"), passado incluído.
+ *   - Título, descrição e lembrete valem a partir da ocorrência escolhida ("seguintes")
+ *     ou da série inteira ("todas"), passado incluído. O lembrete exige hora: na parte
+ *     do passado que ficou sem hora ele não entra; na parte nova, sem hora, é recusado.
  *   - Horário, dias, regra e data valem **de hoje em diante** (no fuso do usuário): o
  *     passado mantém data, status e pontos. Se a ocorrência de hoje já foi registrada,
  *     ela também fica: a mudança vale de amanhã.
@@ -77,6 +79,8 @@ export interface MudancasDoItem {
   duracaoDias?: number;
   /** `null` = deixa de repetir. Não vale em "esta". */
   recorrencia?: RegraDeRecorrencia | null;
+  /** `null` = sem lembrete. Segue o escopo como o título. */
+  lembreteMinutosAntes?: number | null;
 }
 
 /** Para onde vai um registro: o próprio item, a série intermediária ou a nova. */
@@ -195,6 +199,7 @@ const itensIguais = (a: ItemDeAgenda, b: ItemDeAgenda) =>
   a.tipo === b.tipo &&
   a.titulo === b.titulo &&
   a.descricao === b.descricao &&
+  a.lembreteMinutosAntes === b.lembreteMinutosAntes &&
   horariosIguais(a, b) &&
   regrasIguais(a.recorrencia, b.recorrencia);
 
@@ -208,11 +213,17 @@ function excecao(e: Excecao): Excecao {
       : null,
     titulo: e.titulo,
     descricao: e.descricao,
+    lembrete: e.lembrete ? { minutos: e.lembrete.minutos } : null,
   };
 }
 
 const excecaoVazia = (e: Excecao) =>
-  !e.cancelada && e.movida === null && e.titulo === null && e.descricao === null;
+  !e.cancelada && e.movida === null && e.titulo === null && e.descricao === null && e.lembrete === null;
+
+function exigirLembreteValido(minutos: number | null, horaInicio: number | null): void {
+  const problema = problemaDoLembrete(minutos, horaInicio);
+  if (problema) throw regraViolada(problema);
+}
 
 /** O que muda nas exceções de um item: apagar (por chave) e gravar. */
 function diferencaDeExcecoes(antes: readonly Excecao[], depois: readonly Excecao[]) {
@@ -331,6 +342,16 @@ function editarEsta(
   if (titulo !== null && titulo.trim().length === 0) throw regraViolada("O título é obrigatório.");
   const descricao = texto("descricao");
 
+  // Lembrete próprio só quando difere do da série; vale o horário final da ocorrência.
+  const pedidoDeLembrete = m.lembreteMinutosAntes;
+  const lembrete: LembreteProprio | null =
+    pedidoDeLembrete === undefined
+      ? (anterior?.lembrete ?? null)
+      : pedidoDeLembrete === item.lembreteMinutosAntes
+        ? null
+        : { minutos: pedidoDeLembrete };
+  exigirLembreteValido(lembrete ? lembrete.minutos : item.lembreteMinutosAntes, novoHorario.horaInicio);
+
   const registrosAjustados: AjusteDeRegistro[] = [];
   if (registros.some((r) => r.dataOcorrencia === chave)) {
     recusarRegistroNoFuturo(novoHorario.data, atual.data, hoje);
@@ -343,16 +364,13 @@ function editarEsta(
     }
   }
 
-  if (movida === null && titulo === null && descricao === null) {
+  if (movida === null && titulo === null && descricao === null && lembrete === null) {
     return anterior
       ? { acao: "removerExcecao", dataOriginal: chave, registros: registrosAjustados }
       : { acao: "nada" };
   }
-  return {
-    acao: "gravarExcecao",
-    excecao: { dataOriginal: chave, cancelada: false, movida, titulo, descricao },
-    registros: registrosAjustados,
-  };
+  const nova: Excecao = { dataOriginal: chave, cancelada: false, movida, titulo, descricao, lembrete };
+  return { acao: "gravarExcecao", excecao: nova, registros: registrosAjustados };
 }
 
 function validarHorarioDeOcorrencia(tipo: ItemDeAgenda["tipo"], h: Horario): void {
@@ -407,7 +425,8 @@ function editarSerie(
 
   const textoMuda =
     (m.titulo !== undefined && m.titulo !== item.titulo) ||
-    (m.descricao !== undefined && m.descricao !== item.descricao);
+    (m.descricao !== undefined && m.descricao !== item.descricao) ||
+    (m.lembreteMinutosAntes !== undefined && m.lembreteMinutosAntes !== item.lembreteMinutosAntes);
   const horario = (h: Horario) => normalizarHorario(item.tipo, { ...h, data: item.data });
   const horarioMuda = !horariosIguais(
     horario(item),
@@ -452,11 +471,16 @@ function editarSerie(
   });
 
   const ultima = ultimaDataDaSerie(item.data, regra);
-  const texto = <T extends Omit<ItemDeAgenda, "id">>(i: T): T => ({
-    ...i,
-    titulo: m.titulo ?? i.titulo,
-    descricao: m.descricao ?? i.descricao,
-  });
+  /**
+   * Título, descrição e lembrete pedidos. Com `soComHora`, o lembrete não entra em
+   * pedaço sem hora (o passado de uma série que ganhou hora agora); sem, entra sempre e
+   * a validação recusa o pedaço sem hora.
+   */
+  const texto = <T extends Omit<ItemDeAgenda, "id">>(i: T, soComHora = false): T => {
+    const t = { ...i, titulo: m.titulo ?? i.titulo, descricao: m.descricao ?? i.descricao };
+    if (m.lembreteMinutosAntes === undefined || (soComHora && t.horaInicio === null)) return t;
+    return { ...t, lembreteMinutosAntes: m.lembreteMinutosAntes };
+  };
   // A escolhida que já caiu no passado (movida para lá) fica onde está.
   const escolhidaNoPassado = (dataEfetiva(item, excecoes, chave) ?? chave) < hoje;
 
@@ -480,6 +504,7 @@ function editarSerie(
       movida: agenda && !escolhidaNoPassado ? null : e.movida,
       titulo: m.titulo !== undefined ? null : e.titulo,
       descricao: m.descricao !== undefined ? null : e.descricao,
+      lembrete: m.lembreteMinutosAntes !== undefined ? null : e.lembrete,
     };
   }
 
@@ -489,7 +514,7 @@ function editarSerie(
     const contem = (k: DataCivil) => k >= s.de && (s.ate === null || k <= s.ate);
     const doSegmento = excecoes.filter((e) => contem(e.dataOriginal));
     return {
-      item: s.comTexto ? texto(base) : base,
+      item: s.comTexto ? texto(base, agendaMuda) : base,
       excecoes: doSegmento
         .map((e) => (s.comTexto ? limparEscolhida(e, false) : e))
         .filter((e) => !excecaoVazia(e)),
@@ -625,6 +650,7 @@ function editarSerie(
     throw regraViolada("A mudança não deixaria nenhuma ocorrência de hoje em diante.");
   }
   if (prontos.length > 3) throw new Error("Edição de série em mais de três pedaços.");
+  for (const p of prontos) exigirLembreteValido(p.item.lembreteMinutosAntes, p.item.horaInicio);
 
   const destino = (i: number): SerieDestino =>
     i === 0 ? "mesma" : i === prontos.length - 1 ? "nova" : "intermediaria";
@@ -737,6 +763,7 @@ export function planejarExclusao(
       movida: null,
       titulo: null,
       descricao: null,
+      lembrete: null,
     };
     const depois = [...excecoes.filter((e) => e.dataOriginal !== chave), cancelada];
     if (!temOcorrenciaViva(item, depois)) return { acao: "excluirItem" };

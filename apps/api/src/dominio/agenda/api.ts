@@ -131,6 +131,7 @@ export interface LinhaDoItem extends ColunasDaRecorrenciaDoBanco {
   horaInicio: number | null;
   duracaoMinutos: number | null;
   duracaoDias: number;
+  lembreteMinutosAntes: number | null;
   cardId: string | null;
   criadoPorIa: boolean;
   criadoEm: Date;
@@ -162,6 +163,8 @@ export interface LinhaDaExcecao {
   novaDuracaoMinutos: number | null;
   titulo: string | null;
   descricao: string | null;
+  lembreteProprio: boolean;
+  lembreteMinutosAntes: number | null;
 }
 
 const dia = (d: Date): DataCivil => d.toISOString().slice(0, 10);
@@ -186,6 +189,7 @@ export function itemDoBanco(l: LinhaDoItem): ItemDeAgenda {
       repetirAte: l.repetirAte ? dia(l.repetirAte) : null,
       repetirVezes: l.repetirVezes,
     }),
+    lembreteMinutosAntes: l.lembreteMinutosAntes,
   };
 }
 
@@ -198,6 +202,7 @@ export function excecaoDoBanco(e: LinhaDaExcecao): Excecao {
       : null,
     titulo: e.titulo,
     descricao: e.descricao,
+    lembrete: e.lembreteProprio ? { minutos: e.lembreteMinutosAntes } : null,
   };
 }
 
@@ -225,6 +230,7 @@ export function itemParaApi(l: LinhaDoItem): Item {
     durationMinutes: l.duracaoMinutos,
     durationDays: l.duracaoDias,
     recurrence: regraParaApi(item.recorrencia),
+    reminderMinutesBefore: l.lembreteMinutosAntes,
     links: vinculosParaApi(l),
     cardId: l.cardId,
     createdByAi: l.criadoPorIa,
@@ -270,6 +276,7 @@ export function ocorrenciaParaApi(
     links: vinculosParaApi(linha),
     recurring: o.recorrente,
     recurrence: regraParaApi(itemDoBanco(linha).recorrencia),
+    reminderMinutesBefore: o.lembreteMinutosAntes,
     moved: o.movida,
     createdByAi: linha.criadoPorIa,
     cardId: linha.cardId,

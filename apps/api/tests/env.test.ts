@@ -252,3 +252,61 @@ describe("env: TRUST_PROXY_HOPS", () => {
     await expect(carregarEnv()).rejects.toThrow(/TRUST_PROXY_HOPS/);
   });
 });
+
+describe("env: push (FCM) e relógio dos lembretes", () => {
+  const conta = {
+    type: "service_account",
+    project_id: "lifelogs-teste",
+    client_email: "envio@lifelogs-teste.iam.gserviceaccount.com",
+    private_key: "-----BEGIN PRIVATE KEY-----\nsegredo-que-nao-pode-vazar\n-----END PRIVATE KEY-----\n",
+  };
+  const base64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64");
+
+  it("FCM_SERVICE_ACCOUNT_JSON é opcional, inclusive em produção", async () => {
+    vi.stubEnv("FCM_SERVICE_ACCOUNT_JSON", undefined);
+    expect((await carregarEnv()).FCM_SERVICE_ACCOUNT_JSON).toBeUndefined();
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_SECRET", SEGREDO);
+    vi.stubEnv("MCP_TOKEN", TOKEN);
+    vi.stubEnv("MCP_ALLOWED_HOSTS", "api.exemplo.app");
+    vi.stubEnv("SIGNUP_EMAIL", "dono@exemplo.com");
+    expect((await carregarEnv()).FCM_SERVICE_ACCOUNT_JSON).toBeUndefined();
+  });
+
+  it("lê o JSON em base64 (token_uri padrão do Google)", async () => {
+    vi.stubEnv("FCM_SERVICE_ACCOUNT_JSON", base64(conta));
+    expect((await carregarEnv()).FCM_SERVICE_ACCOUNT_JSON).toEqual({
+      project_id: "lifelogs-teste",
+      client_email: conta.client_email,
+      private_key: conta.private_key,
+      token_uri: "https://oauth2.googleapis.com/token",
+    });
+  });
+
+  it.each([
+    ["não é base64 de JSON", "isto-nao-e-json"],
+    ["JSON sem a chave", base64({ ...conta, private_key: undefined })],
+    ["JSON sem projeto", base64({ ...conta, project_id: "" })],
+  ])("recusa %s, sem repetir o valor", async (_caso, valor) => {
+    vi.stubEnv("FCM_SERVICE_ACCOUNT_JSON", valor);
+    const erro = await carregarEnv().catch((e: Error) => e);
+    expect(erro).toBeInstanceOf(Error);
+    expect((erro as Error).message).toMatch(/FCM_SERVICE_ACCOUNT_JSON precisa ser o JSON/);
+    expect((erro as Error).message).not.toContain(valor);
+    expect((erro as Error).message).not.toContain("segredo-que-nao-pode-vazar");
+  });
+
+  it("LEMBRETES_ATIVOS: desligado em test, ligado fora; aceita true/false", async () => {
+    vi.stubEnv("LEMBRETES_ATIVOS", undefined);
+    expect((await carregarEnv()).LEMBRETES_ATIVOS).toBe(false);
+    vi.stubEnv("NODE_ENV", "development");
+    expect((await carregarEnv()).LEMBRETES_ATIVOS).toBe(true);
+    vi.stubEnv("LEMBRETES_ATIVOS", "false");
+    expect((await carregarEnv()).LEMBRETES_ATIVOS).toBe(false);
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("LEMBRETES_ATIVOS", "true");
+    expect((await carregarEnv()).LEMBRETES_ATIVOS).toBe(true);
+    vi.stubEnv("LEMBRETES_ATIVOS", "talvez");
+    await expect(carregarEnv()).rejects.toThrow(/LEMBRETES_ATIVOS/);
+  });
+});

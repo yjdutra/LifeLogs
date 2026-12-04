@@ -538,3 +538,101 @@ describe("batch", () => {
     expect(r.erro).toBe(true);
   });
 });
+
+describe("lembrete", () => {
+  it("o campo explica push, só com hora, null junto e atraso; as instructions também", async () => {
+    const { tools } = await cliente.listTools();
+    for (const nome of ["create_event", "create_activity", "update_item"]) {
+      const campo = tools.find((t) => t.name === nome)?.inputSchema.properties?.reminderMinutesBefore as
+        | { description?: string }
+        | undefined;
+      expect(campo?.description).toContain("push no celular do usuário");
+      expect(campo?.description).toContain("Só item com hora");
+      expect(campo?.description).toContain("~1 min");
+    }
+    const instrucoes = cliente.getInstructions() ?? "";
+    expect(instrucoes).toContain("reminderMinutesBefore null junto");
+    expect(instrucoes).toContain("atrasar até ~1 min");
+  });
+
+  it("create_event e create_activity gravam o lembrete e a resposta mostra", async () => {
+    const evento = await ok("create_event", { title: "Desligar", date: HOJE, startTime: "22:00", reminderMinutesBefore: 10 });
+    expect(evento).toContain("22:00–23:00 · lembrete 10 min antes");
+    const atividade = await ok("create_activity", { title: "Remédio", date: HOJE, startTime: "20:00", reminderMinutesBefore: 0 });
+    expect(atividade).toContain("20:00 · lembrete na hora");
+    const sem = await ok("create_activity", { title: "Ler", date: HOJE, startTime: "21:00" });
+    expect(sem).not.toContain("lembrete");
+
+    const gravados = await prisma.itemDeAgenda.findMany({ select: { titulo: true, lembreteMinutosAntes: true } });
+    expect(Object.fromEntries(gravados.map((g) => [g.titulo, g.lembreteMinutosAntes]))).toEqual({
+      Desligar: 10,
+      "Remédio": 0,
+      Ler: null,
+    });
+  });
+
+  it("sem hora é recusado e nada é criado; fora de 0–1440 é erro de validação", async () => {
+    const r = await chamar("create_activity", { title: "Ler", date: HOJE, reminderMinutesBefore: 10 });
+    expect(r.erro).toBe(true);
+    expect(r.texto).toContain("RULE_VIOLATION");
+    expect(r.texto).toContain("Nada foi alterado");
+    const diaInteiro = await chamar("create_event", { title: "Feriado", date: HOJE, reminderMinutesBefore: 0 });
+    expect(diaInteiro.texto).toContain("RULE_VIOLATION");
+    expect(await prisma.itemDeAgenda.count()).toBe(0);
+
+    const grande = await chamar("create_event", { title: "X", date: HOJE, startTime: "10:00", reminderMinutesBefore: 1441 });
+    expect(grande.erro).toBe(true);
+    expect(grande.texto).toContain("reminderMinutesBefore");
+  });
+
+  it("tirar a hora de item com lembrete exige reminderMinutesBefore null junto", async () => {
+    const itemId = id(await ok("create_activity", { title: "Ligar", date: HOJE, startTime: "15:00", reminderMinutesBefore: 5 }), "itemId");
+    const r = await chamar("update_item", { itemId, startTime: null });
+    expect(r.erro).toBe(true);
+    expect(r.texto).toContain("RULE_VIOLATION");
+    const texto = await ok("update_item", { itemId, startTime: null, reminderMinutesBefore: null });
+    expect(texto).toContain('"Ligar"');
+    expect(texto).toContain("sem hora");
+    expect(texto).not.toContain("lembrete");
+  });
+
+  it("scope this grava só na ocorrência; all muda a série; leituras mostram", async () => {
+    const itemId = id(
+      await ok("create_activity", { title: "Remédio", date: HOJE, startTime: "20:00", repeat: { frequency: "daily" }, reminderMinutesBefore: 10 }),
+      "itemId",
+    );
+    const so = await ok("update_item", { itemId, occurrenceDate: "2026-12-03", scope: "this", reminderMinutesBefore: 30 });
+    expect(so).toContain("Alterado (escopo this)");
+    expect(so).toContain("lembrete 10 min antes · todo dia"); // a série segue com 10
+    expect(so).toMatch(/Esta ocorrência: 20:00 · atividade "Remédio" · pendente · .*date=2026-12-03 · lembrete 30 min antes/);
+
+    const agenda = await ok("list_agenda", { from: HOJE, to: "2026-12-04" });
+    expect(agenda).toMatch(/date=2026-12-02 · lembrete 10 min antes/);
+    expect(agenda).toMatch(/date=2026-12-03 · lembrete 30 min antes/);
+    expect(agenda).toMatch(/date=2026-12-04 · lembrete 10 min antes/);
+    expect(await ok("get_today")).toMatch(/"Remédio" · pendente · itemId=.* · date=2026-12-02 · lembrete 10 min antes/);
+
+    const todas = await ok("update_item", { itemId, occurrenceDate: HOJE, scope: "all", reminderMinutesBefore: 0 });
+    expect(todas).toContain("Alterado (escopo all)");
+    expect(todas).toContain("lembrete na hora");
+    const depois = await ok("list_agenda", { from: HOJE, to: "2026-12-04" });
+    expect(depois).toMatch(/date=2026-12-02 · lembrete na hora/);
+    expect(depois).toMatch(/date=2026-12-04 · lembrete na hora/);
+  });
+
+  it("batch cria com lembrete e edita pelo $N", async () => {
+    const r = await chamar("batch", {
+      operations: [
+        { tool: "create_event", args: { title: "Reunião", date: "2026-12-03", startTime: "09:00", reminderMinutesBefore: 15 } },
+        { tool: "update_item", args: { itemId: "$0", reminderMinutesBefore: 60 } },
+        { tool: "create_activity", args: { title: "Sem hora", date: "2026-12-03", reminderMinutesBefore: 5 } },
+      ],
+    });
+    expect(r.erro).toBe(true);
+    expect(r.texto).toMatch(/0\. create_event → .*lembrete 15 min antes/);
+    expect(r.texto).toMatch(/1\. update_item → .*lembrete 60 min antes/);
+    expect(r.texto).toContain("Lote parou na operação 2 (create_activity)");
+    expect(r.texto).toContain("RULE_VIOLATION");
+    expect(await ok("list_agenda", { from: "2026-12-03", to: "2026-12-03" })).toContain("lembrete 60 min antes");
+  });
+});

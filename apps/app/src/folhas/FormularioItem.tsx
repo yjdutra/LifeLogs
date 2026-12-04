@@ -1,4 +1,4 @@
-import { Calendar, Clock, Repeat, X } from "lucide-react-native";
+import { Bell, Calendar, Clock, Repeat, X } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -19,6 +19,7 @@ import {
   mascararHora,
   pedidoDeCriacao,
   pedidoDeEdicao,
+  temHora,
   type TipoDoFormulario,
   validar,
 } from "@/formularios/item";
@@ -39,6 +40,9 @@ import {
 import { haptico } from "@/lib/haptico";
 import { diaDoMes, legendaCurta, mesDe, somarDias } from "@/lib/datas";
 import { NIVEIS } from "@/logica/dificuldade";
+import { ANTECEDENCIA_PADRAO, opcoesDeAntecedencia, rotuloDaAntecedencia } from "@/logica/lembrete";
+import { usePermissaoDeNotificacao } from "@/notificacoes/ganchos";
+import { abrirAjustesDoAndroid, devePerguntar, marcarPerguntado, type Permissao } from "@/notificacoes/push";
 import { useTema } from "@/tema/TemaProvider";
 import { espaco } from "@/tema/tokens";
 import { Botao, BotaoIcone } from "@/ui/Botao";
@@ -85,7 +89,8 @@ function FormularioAberto({ aoFechar, tipoInicial, dataInicial, item }: FolhaFor
   );
   const [e, setE] = useState<EstadoDoFormulario>(inicial);
   const [erros, setErros] = useState<ErrosDoFormulario>({});
-  const [folha, setFolha] = useState<null | "data" | "repeticao" | "habitos" | "escopo">(null);
+  const [folha, setFolha] = useState<null | "data" | "repeticao" | "habitos" | "escopo" | "permissao">(null);
+  const notificacoes = usePermissaoDeNotificacao();
   const [horaAberta, setHoraAberta] = useState(e.hora !== "");
   const salvando = criar.isPending || editar.isPending;
   const editando = !!item;
@@ -110,6 +115,17 @@ function FormularioAberto({ aoFechar, tipoInicial, dataInicial, item }: FolhaFor
   const fechar = () => {
     setFolha(null);
     aoFechar();
+  };
+
+  /** Ligar o "Avisar" começa em 10 min; na 1ª vez, a folha explicativa antes do pedido (§6.2). */
+  const avisar = (ligado: boolean) => {
+    if (!ligado) return mudar({ lembrete: null });
+    mudar({ lembrete: ANTECEDENCIA_PADRAO });
+    void devePerguntar().then((sim) => {
+      if (!sim) return;
+      void marcarPerguntado();
+      setFolha("permissao");
+    });
   };
 
   const enviar = async (escopo?: Escopo) => {
@@ -300,7 +316,15 @@ function FormularioAberto({ aoFechar, tipoInicial, dataInicial, item }: FolhaFor
             />
           </View>
 
-          {/* "Avisar" (só com hora) volta quando a API tiver o lembrete por item. */}
+          {temHora(e) ? (
+            <CamposAvisar
+              lembrete={e.lembrete}
+              permissao={notificacoes.permissao}
+              aoLigar={avisar}
+              aoEscolher={(lembrete) => mudar({ lembrete })}
+              aoAtivar={() => void notificacoes.pedir()}
+            />
+          ) : null}
 
           {item?.criadoPorIA ? <SeloIA compacto={false} agente="Organizador pessoal" editadoDepois={false} /> : null}
         </>
@@ -337,12 +361,84 @@ function FormularioAberto({ aoFechar, tipoInicial, dataInicial, item }: FolhaFor
         }}
         aoFechar={() => setFolha(null)}
       />
+      <FolhaPermissao
+        visivel={folha === "permissao"}
+        aoAtivar={() => {
+          setFolha(null);
+          void notificacoes.pedir();
+        }}
+        aoFechar={() => setFolha(null)}
+      />
       <FolhaEscopo
         visivel={folha === "escopo"}
         carregando={salvando}
         aoConfirmar={(escopo) => void enviar(escopo)}
         aoFechar={() => setFolha(null)}
       />
+    </Folha>
+  );
+}
+
+/** "Avisar" (§3.10, só com hora): interruptor + antecedência. */
+function CamposAvisar({
+  lembrete,
+  permissao,
+  aoLigar,
+  aoEscolher,
+  aoAtivar,
+}: {
+  lembrete: number | null;
+  permissao: Permissao | null;
+  aoLigar: (ligado: boolean) => void;
+  aoEscolher: (minutos: number) => void;
+  aoAtivar: () => void;
+}) {
+  const { cores } = useTema();
+  const ligado = lembrete !== null;
+  // No Expo Go e no web não há push: o lembrete fica salvo na conta, sem aviso aqui.
+  const bloqueada = ligado && (permissao === "negada" || permissao === "perguntar");
+  return (
+    <View style={{ gap: espaco[2] }}>
+      <Interruptor rotulo="Avisar" valor={ligado} aoMudar={aoLigar} />
+      {ligado ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: espaco[2] }}>
+          {opcoesDeAntecedencia(lembrete).map((m) => (
+            <ChipOpcao
+              key={m}
+              texto={rotuloDaAntecedencia(m)}
+              rotulo={m === 0 ? "Avisar na hora" : `Avisar ${rotuloDaAntecedencia(m)} antes`}
+              selecionado={lembrete === m}
+              aoTocar={() => aoEscolher(m)}
+            />
+          ))}
+        </View>
+      ) : null}
+      {bloqueada ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: espaco[2] }}>
+          <Bell size={14} color={cores.textoSecundario} />
+          <Texto variante="legenda" cor="textoSecundario" style={{ flex: 1 }}>
+            As notificações estão desligadas neste aparelho.
+          </Texto>
+          <Botao
+            texto={permissao === "negada" ? "Abrir ajustes" : "Permitir"}
+            variante="texto"
+            aoTocar={permissao === "negada" ? () => void abrirAjustesDoAndroid() : aoAtivar}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Folha explicativa antes do pedido de permissão (§6.2). */
+function FolhaPermissao({ visivel, aoAtivar, aoFechar }: { visivel: boolean; aoAtivar: () => void; aoFechar: () => void }) {
+  return (
+    <Folha visivel={visivel} aoFechar={aoFechar} titulo="Quer aviso dos seus eventos e atividades?">
+      <Texto cor="textoSecundario">
+        O LifeLogs manda uma notificação antes do horário de cada item com "Avisar" ligado.
+      </Texto>
+      <Botao texto="Ativar" aoTocar={aoAtivar} />
+      <Botao texto="Agora não" variante="texto" aoTocar={aoFechar} />
     </Folha>
   );
 }

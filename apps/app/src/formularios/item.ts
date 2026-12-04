@@ -39,6 +39,8 @@ export interface EstadoDoFormulario {
   habitoAvulso: string | null;
   nivelAvulso: NivelDificuldade;
   descricao: string;
+  /** "Avisar": minutos antes do início (0 = na hora); `null` = desligado. Só vale com hora. */
+  lembrete: number | null;
 }
 
 export type CampoDoFormulario = "titulo" | "hora" | "inicio" | "fim" | "regra" | "habitoAvulso";
@@ -105,6 +107,7 @@ export function estadoInicial(opcoes: {
     habitoAvulso: opcoes.habitoAvulso ?? null,
     nivelAvulso: "facil",
     descricao: "",
+    lembrete: null,
   };
 }
 
@@ -121,10 +124,11 @@ export function estadoDoItem(item: Item, data: DataCivil, agoraMinutos: number):
     diaInteiro: evento && (item.diaInteiro === true || item.inicio === undefined),
     regra: item.regra ?? null,
     vinculos: item.vinculos.map((v) => ({ habitoId: v.habitoId, dificuldade: v.dificuldade })),
+    lembrete: item.lembrete ?? null,
   };
 }
 
-/** Há hora no item (o "Avisar" de §3.10 só aparece com hora; está escondido até a API ter o campo). */
+/** Há hora no item (o "Avisar" de §3.10 só aparece com hora). */
 export function temHora(e: EstadoDoFormulario): boolean {
   if (e.tipo === "atividade") return e.hora.trim() !== "";
   if (e.tipo === "evento") return !e.diaInteiro;
@@ -155,7 +159,11 @@ export function validar(e: EstadoDoFormulario): ErrosDoFormulario {
   return erros;
 }
 
-/** O pedido de criação (`POST /items`), com o estado já validado. Sem `notify`: a API ainda não tem. */
+/**
+ * O pedido de criação (`POST /items`), com o estado já validado. O lembrete só vai com hora:
+ * sem hora (atividade sem hora, evento de dia inteiro) é sempre `null`, mesmo com o
+ * "Avisar" ligado antes de tirar a hora (a API recusaria).
+ */
 export function pedidoDeCriacao(e: EstadoDoFormulario): PedidoDeItem {
   const evento = e.tipo === "evento";
   const inicioEvento = evento && !e.diaInteiro ? paraMinutos(e.inicio) : null;
@@ -172,6 +180,7 @@ export function pedidoDeCriacao(e: EstadoDoFormulario): PedidoDeItem {
     recurrence: e.regra ? regraParaApi(e.regra) : null,
     links: e.vinculos.map((v) => ({ habitId: v.habitoId, difficulty: dificuldadeParaApi(v.dificuldade) })),
     cardId: null,
+    reminderMinutesBefore: temHora(e) ? e.lembrete : null,
   };
 }
 
@@ -199,6 +208,9 @@ export function pedidoDeEdicao(
   if (novo.date !== original.data) pedido.date = novo.date;
   if (novo.startTime !== antes.startTime) pedido.startTime = novo.startTime;
   if (novo.durationMinutes !== antes.durationMinutes) pedido.durationMinutes = novo.durationMinutes;
+  if (novo.reminderMinutesBefore !== antes.reminderMinutesBefore) {
+    pedido.reminderMinutesBefore = novo.reminderMinutesBefore;
+  }
   if (!igual(novo.recurrence, antes.recurrence) && escopo !== "this") pedido.recurrence = novo.recurrence;
   if (original.serie) {
     pedido.occurrenceDate = original.dataOriginal;

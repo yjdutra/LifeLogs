@@ -1,7 +1,8 @@
 import type { Habit, Occurrence, StreakCalendarResponse, TodayResponse } from "@lifelogs/shared";
-import { PASSWORD_MIN_LENGTH } from "@lifelogs/shared";
+import { PASSWORD_MIN_LENGTH, PUSH_CHANNEL_REMINDERS } from "@lifelogs/shared";
 
 import {
+  CANAL_LEMBRETES,
   calendarioDaApi,
   dadosDaApi,
   habitoDaApi,
@@ -66,6 +67,7 @@ const ocorrencia = (o: Partial<Occurrence> = {}): Occurrence => ({
   links: [{ habitId: H, habitName: "Inglês", icon: "polvo", color: "azul", difficulty: "hard", points: 3, habitArchived: false }],
   recurring: true,
   recurrence: { frequency: "weekly", interval: 1, weekdays: [1, 3], end: { type: "never" } },
+  reminderMinutesBefore: null,
   moved: true,
   createdByAi: true,
   cardId: null,
@@ -93,6 +95,10 @@ const calendario: StreakCalendarResponse = {
 describe("constantes", () => {
   it("SENHA_MINIMA acompanha o PASSWORD_MIN_LENGTH do shared", () => {
     expect(SENHA_MINIMA).toBe(PASSWORD_MIN_LENGTH);
+  });
+
+  it("o canal dos lembretes é o mesmo que a API põe no push", () => {
+    expect(CANAL_LEMBRETES).toBe(PUSH_CHANNEL_REMINDERS);
   });
 
   it("rotas com data e escopo", () => {
@@ -134,6 +140,12 @@ describe("ocorrência → Item", () => {
     expect(registroParaApi("fui")).toBe("went");
     expect(registroParaApi("naoFui")).toBe("missed");
     for (const s of ["pendente", "faltou", "semRegistro"] as const) expect(registroParaApi(s)).toBeNull();
+  });
+
+  it("lembrete: minutos antes vira `lembrete`; nulo = sem lembrete", () => {
+    expect(itemDaApi(ocorrencia({ reminderMinutesBefore: 10 })).lembrete).toBe(10);
+    expect(itemDaApi(ocorrencia({ reminderMinutesBefore: 0 })).lembrete).toBe(0);
+    expect(itemDaApi(ocorrencia()).lembrete).toBeNull();
   });
 
   it("dia inteiro e atividade sem hora não têm início", () => {

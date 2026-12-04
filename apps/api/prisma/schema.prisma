@@ -39,6 +39,7 @@ model Usuario {
   habitos      Habito[]
   pontos       RegistroDePontos[]
   dispositivos DispositivoPush[]
+  notificacoes NotificacaoEnviada[]
 
   @@map("usuarios")
 }
@@ -77,14 +78,16 @@ model TokenDeSessaoUsado {
   @@map("tokens_de_sessao_usados")
 }
 
-/// Aparelho que recebe push (Expo Push Service). O relógio da API decide pelo banco.
+/// Aparelho que recebe push (FCM HTTP v1, decisão 2026-12-04). O relógio da API decide
+/// pelo banco (src/dominio/notificacoes).
 model DispositivoPush {
   id           String     @id @default(uuid()) @db.Uuid
   usuarioId    String     @map("usuario_id") @db.Uuid
-  /// `ExponentPushToken[...]`. Um aparelho pertence a uma conta por vez.
+  /// Token nativo do FCM (`getDevicePushTokenAsync`). Um aparelho pertence a uma conta
+  /// por vez: registrar de novo noutra conta o muda de dono. Nunca vai para o log.
   token        String     @unique
   plataforma   Plataforma
-  /// Falso quando o Expo responde `DeviceNotRegistered` ou o usuário sai.
+  /// Falso quando o FCM responde UNREGISTERED / INVALID_ARGUMENT.
   ativo        Boolean    @default(true)
   criadoEm     DateTime   @default(now()) @map("criado_em") @db.Timestamptz(3)
   atualizadoEm DateTime   @updatedAt @map("atualizado_em") @db.Timestamptz(3)
@@ -234,15 +237,20 @@ model ItemDeAgenda {
   repetirAte       DateTime?  @map("repetir_ate") @db.Date
   repetirVezes     Int?       @map("repetir_vezes")
 
+  /// Lembrete por push N minutos antes do início (0 = na hora; até 1440). Nulo = sem
+  /// lembrete. Só item com hora (CHECK).
+  lembreteMinutosAntes Int? @map("lembrete_minutos_antes")
+
   cardId       String?  @map("card_id") @db.Uuid
   criadoPorIa  Boolean  @default(false) @map("criado_por_ia")
   criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
   atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
-  usuario   Usuario                @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  card      Card?                  @relation(fields: [cardId], references: [id], onDelete: SetNull)
-  excecoes  ExcecaoDeOcorrencia[]
-  registros RegistroDeOcorrencia[]
+  usuario      Usuario                @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  card         Card?                  @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  excecoes     ExcecaoDeOcorrencia[]
+  registros    RegistroDeOcorrencia[]
+  notificacoes NotificacaoEnviada[]
   /// Vários hábitos por item, cada um com a sua dificuldade (decisão do usuário, 2026-12-02).
   vinculos  Vinculo[]
 
@@ -267,6 +275,10 @@ model ExcecaoDeOcorrencia {
   /// Texto só desta ocorrência. Nulo = o da série.
   titulo             String?
   descricao          String?
+  /// Lembrete só desta ocorrência ("só esta"): com `lembrete_proprio`, vale
+  /// `lembrete_minutos_antes` (nulo = sem lembrete nesta); sem, o da série.
+  lembreteProprio      Boolean @default(false) @map("lembrete_proprio")
+  lembreteMinutosAntes Int?    @map("lembrete_minutos_antes")
   criadoEm           DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
   atualizadoEm       DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
@@ -307,6 +319,36 @@ model RegistroDeOcorrencia {
 
   @@unique([itemId, dataOcorrencia])
   @@map("registros_de_ocorrencia")
+}
+
+// ---------------------------------------------------------------- notificações
+
+enum TipoDeNotificacao {
+  /// Lembrete do item, N minutos antes da ocorrência.
+  lembrete
+
+  @@map("tipo_de_notificacao")
+}
+
+/// Notificação já disparada: o UNIQUE (item, data_original, tipo) é o dedupe entre as
+/// instâncias da API. A linha entra ANTES do envio; conflito = outra instância já
+/// enviou. Linhas antigas são podadas pelo relógio.
+model NotificacaoEnviada {
+  id           String            @id @default(uuid()) @db.Uuid
+  usuarioId    String            @map("usuario_id") @db.Uuid
+  itemId       String            @map("item_id") @db.Uuid
+  /// A ocorrência (data da regra), como em `registros_de_ocorrencia`.
+  dataOriginal DateTime          @map("data_original") @db.Date
+  tipo         TipoDeNotificacao
+  enviadoEm    DateTime          @default(now()) @map("enviado_em") @db.Timestamptz(3)
+
+  usuario Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  item    ItemDeAgenda @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, dataOriginal, tipo])
+  @@index([usuarioId])
+  @@index([enviadoEm])
+  @@map("notificacoes_enviadas")
 }
 
 // ---------------------------------------------------------------- hábitos

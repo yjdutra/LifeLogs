@@ -12,3 +12,7 @@ delete process.env.MCP_ALLOWED_HOSTS;
 // Idem para o e-mail do cadastro (testes passam `emailDeCadastro` no buildApp).
 delete process.env.SIGNUP_EMAIL;
 delete process.env.TRUST_PROXY_HOPS;
+// Push: nenhum teste fala com o FCM (os que enviam injetam um remetente falso) e o relógio
+// de fundo fica desligado (os testes chamam a volta com relógio próprio).
+delete process.env.FCM_SERVICE_ACCOUNT_JSON;
+delete process.env.LEMBRETES_ATIVOS;

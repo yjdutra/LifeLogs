@@ -13,6 +13,7 @@ import { Platform, View } from "react-native";
 
 import { criarQueryClient } from "@/api/consultas";
 import { SessaoProvider, useSessao } from "@/estado/SessaoProvider";
+import { usePrepararNotificacoes } from "@/notificacoes/ganchos";
 import { TemaProvider, useTema } from "@/tema/TemaProvider";
 import { FeedbackProvider } from "@/ui/Feedback";
 
@@ -28,6 +29,7 @@ export default function RaizLayout() {
   });
 
   const [consultas] = useState(criarQueryClient);
+  usePrepararNotificacoes();
 
   // Sem a fonte, segue com a do sistema em vez de travar na splash.
   if (!carregadas && !erro) return null;

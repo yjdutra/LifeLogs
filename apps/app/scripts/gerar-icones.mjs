@@ -13,6 +13,10 @@
  *   android-icon-monochrome.png   versão monocromática (o Android 13+ usa só o alfa)
  *   splash-icon.png               só #foreground (a cor da splash vem do app.json)
  *   favicon.png                   48 px, do ícone completo
+ *   notification-icon.png         96 px, branco com transparência (ícone pequeno do push no
+ *                                 Android: o sistema usa só o alfa e pinta com a cor do
+ *                                 plugin expo-notifications); o desenho monocromático
+ *                                 recortado no anel, sem a margem do ícone adaptativo
  *
  * Confere o raio de segurança do ícone adaptativo: nenhum pixel visível do foreground nem da
  * versão monocromática pode passar de 313 px do centro (círculo de 66 dp em 108 dp).
@@ -75,6 +79,10 @@ const MONO = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"
   <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#c-mono)"/>
 </svg>`;
 
+/** O monocromático recortado no anel (raio 280 + meio traço 30 + folga): ocupa o ícone todo. */
+const NOTIFICACAO = MONO.replace('viewBox="0 0 1024 1024"', 'viewBox="196 196 632 632"');
+if (NOTIFICACAO === MONO) throw new Error("viewBox do monocromático mudou: ajuste o recorte do ícone de notificação");
+
 const svg = (...grupos) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${DEFS}${grupos.join("")}</svg>`;
 
@@ -119,6 +127,19 @@ function pngSemAlfa({ largura, altura, rgba }) {
   ]);
 }
 
+/** Ícone de notificação: todo pixel visível é branco e há transparência (o Android só lê o alfa). */
+function conferirBrancoComAlfa({ rgba }) {
+  let transparentes = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] === 0) transparentes++;
+    // resvg devolve alfa pré-multiplicado: branco vira (a, a, a, a)
+    else if (rgba[i] !== rgba[i + 3] || rgba[i + 1] !== rgba[i + 3] || rgba[i + 2] !== rgba[i + 3]) {
+      throw new Error("notification-icon.png tem pixel que não é branco");
+    }
+  }
+  if (transparentes === 0) throw new Error("notification-icon.png sem transparência");
+}
+
 /** Maior distância ao centro (512, 512) de um pixel com alfa > 8 (ignora o antisserrilhado fraco). */
 function raioMaximo({ largura, altura, rgba }) {
   let max = 0;
@@ -155,6 +176,9 @@ function principal() {
   writeFileSync(join(ASSETS, "android-icon-monochrome.png"), mono.png);
   writeFileSync(join(ASSETS, "splash-icon.png"), frente.png);
   writeFileSync(join(ASSETS, "favicon.png"), renderizar(SVG_COMPLETO, 48).png);
+  const notificacao = renderizar(NOTIFICACAO, 96);
+  conferirBrancoComAlfa(notificacao);
+  writeFileSync(join(ASSETS, "notification-icon.png"), notificacao.png);
   console.log("› ícones gravados em assets/");
 
   const i = process.argv.indexOf("--amostra");

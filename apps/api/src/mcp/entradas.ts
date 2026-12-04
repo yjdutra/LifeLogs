@@ -4,6 +4,7 @@ import {
   idSchema,
   type Recurrence,
   recurrenceSchema,
+  reminderMinutesSchema,
   scopeSchema,
   timeSchema,
 } from "@lifelogs/shared";
@@ -49,6 +50,23 @@ export const dataDaOcorrenciaSchema = dateSchema.describe(
 export const escopoSchema = scopeSchema.describe(
   "Só em série: this = só esta ocorrência · following = esta e as seguintes · all = todas (não mexe no passado). Padrão this.",
 );
+/** O que o agente precisa saber do lembrete, nas criações e na edição. */
+const SOBRE_O_LEMBRETE =
+  "Lembrete por push no celular do usuário N minutos antes do início: 0 = na hora, até 1440 (1 dia). " +
+  "Só item com hora (startTime); sem hora é recusado. O envio pode atrasar até ~1 min.";
+
+export const lembreteSchema = reminderMinutesSchema
+  .nullable()
+  .describe(`${SOBRE_O_LEMBRETE} Omita ou null = sem lembrete (padrão).`);
+
+export const lembreteDaEdicaoSchema = reminderMinutesSchema
+  .nullable()
+  .describe(
+    `${SOBRE_O_LEMBRETE} null = tira o lembrete. Segue occurrenceDate/scope como o título: this = só ` +
+      "esta ocorrência, following = desta em diante, all = a série. Para tirar a hora (startTime null) " +
+      "de item com lembrete, mande reminderMinutesBefore null junto.",
+  );
+
 export const dificuldadeSchema = difficultySchema.describe("easy = fácil, 1 ponto · medium = média, 2 · hard = difícil, 3.");
 
 export const vinculosSchema = z

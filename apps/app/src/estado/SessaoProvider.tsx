@@ -5,6 +5,7 @@ import { cliente as clientePadrao, type ClienteDaApi } from "@/api/cliente";
 import type { SignupRequest, User as UsuarioApi } from "@lifelogs/shared";
 import { ehErroDaApi } from "@/api/erros";
 import { definirFusoDaConta } from "@/lib/relogio";
+import { esquecerAparelho } from "@/notificacoes/push";
 import { esquecerNoWidget } from "@/widget/atualizar";
 
 /**
@@ -102,6 +103,8 @@ export function SessaoProvider({ children, cliente = clientePadrao }: { children
   );
 
   const sair = useCallback(async () => {
+    // Antes de esquecer a sessão: o DELETE /devices/:token precisa do access token.
+    await esquecerAparelho(cliente);
     await cliente.sair();
     esquecerNoWidget();
     qc.clear();

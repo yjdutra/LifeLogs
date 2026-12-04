@@ -70,7 +70,13 @@ export const ROTAS = {
   calendarioHabito: (id: string, mes: string) => `/habits/${q(id)}/calendar?month=${q(mes)}`,
   avulsos: (habitoId: string) => `/habits/${q(habitoId)}/entries`,
   avulso: (habitoId: string, entryId: string) => `/habits/${q(habitoId)}/entries/${q(entryId)}`,
+  aparelhos: "/devices",
+  aparelho: (token: string) => `/devices/${q(token)}`,
+  testeDePush: "/devices/test",
 } as const;
+
+/** `PUSH_CHANNEL_REMINDERS` do shared (um teste confere): o canal Android dos lembretes. */
+export const CANAL_LEMBRETES = "lembretes";
 
 // ---------------------------------------------------------------- pedidos do app
 
@@ -101,7 +107,7 @@ export type PedidoDeHabito = Required<Pick<CreateHabitRequest, "name" | "activeW
   color: CorHabito;
 };
 
-/** `POST /items`. Sem `notify`: a API ainda não tem o lembrete por item (pendente no back). */
+/** `POST /items`, com o lembrete (`reminderMinutesBefore`, null = sem lembrete). */
 export type PedidoDeItem = CreateItemRequest;
 
 // ---------------------------------------------------------------- dificuldade e regra
@@ -280,6 +286,7 @@ export function itemDaApi(o: Occurrence): Item {
     serie: o.recurring,
     movida: o.moved,
     criadoPorIA: o.createdByAi,
+    lembrete: o.reminderMinutesBefore ?? null,
   };
 }
 

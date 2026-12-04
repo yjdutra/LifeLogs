@@ -107,11 +107,14 @@ export function Interruptor({
   valor,
   aoMudar,
   dica,
+  somenteLeitura,
 }: {
   rotulo: string;
   valor: boolean;
-  aoMudar: (v: boolean) => void;
+  aoMudar?: (v: boolean) => void;
   dica?: string;
+  /** Mostra um estado que mora fora do app (ex.: a permissão do sistema). */
+  somenteLeitura?: boolean;
 }) {
   const { cores } = useTema();
   return (
@@ -127,6 +130,7 @@ export function Interruptor({
       <Switch
         value={valor}
         onValueChange={aoMudar}
+        disabled={somenteLeitura || !aoMudar}
         accessibilityLabel={rotulo}
         trackColor={{ true: cores.acento, false: cores.borda }}
         thumbColor={cores.superficie}

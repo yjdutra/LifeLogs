@@ -21,6 +21,45 @@ const HOSTNAME = /^(\[[0-9a-f:.]+\]|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-
 /** Variável vazia (`MCP_TOKEN=`) conta como ausente. */
 const vazioEhAusente = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 
+/**
+ * Conta de serviço do Firebase (o JSON baixado no console), só o que o envio usa. A
+ * chave privada assina o JWT do OAuth (src/lib/fcm.ts); nenhuma mensagem a repete.
+ */
+const contaDeServicoSchema = z.object({
+  project_id: z.string().min(1),
+  client_email: z.string().email(),
+  private_key: z.string().includes("PRIVATE KEY"),
+  token_uri: z.string().url().default("https://oauth2.googleapis.com/token"),
+});
+
+export type ContaDeServicoDoFcm = z.infer<typeof contaDeServicoSchema>;
+
+/** Base64 do JSON da conta de serviço → objeto. Erro sem repetir o valor. */
+const contaDeServicoEmBase64 = z.string().transform((valor, ctx) => {
+  try {
+    const json: unknown = JSON.parse(Buffer.from(valor.trim(), "base64").toString("utf8"));
+    const conta = contaDeServicoSchema.safeParse(json);
+    if (conta.success) return conta.data;
+  } catch {
+    // cai na mensagem abaixo
+  }
+  ctx.addIssue({
+    code: z.ZodIssueCode.custom,
+    message:
+      "FCM_SERVICE_ACCOUNT_JSON precisa ser o JSON da conta de serviço do Firebase em base64 " +
+      "(com project_id, client_email e private_key)",
+  });
+  return z.NEVER;
+});
+
+/** `true/false/1/0/sim/não` → booleano. */
+const booleano = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .refine((v) => ["true", "false", "1", "0", "sim", "nao", "não"].includes(v), "use true ou false")
+  .transform((v) => ["true", "1", "sim"].includes(v));
+
 /** `"a.com, B.com"` → `["a.com", "b.com"]`. */
 const listaDeHosts = z
   .string()
@@ -102,6 +141,13 @@ const envSchema = z
         .email("SIGNUP_EMAIL precisa ser um e-mail")
         .optional(),
     ),
+    // JSON da conta de serviço do Firebase em base64 (`base64 -w0 conta.json`): envia os
+    // lembretes pelo FCM HTTP v1. Opcional: sem ela a API sobe, avisa no log e o relógio
+    // só registra que não enviou. Nenhuma mensagem repete o valor.
+    FCM_SERVICE_ACCOUNT_JSON: z.preprocess(vazioEhAusente, contaDeServicoEmBase64.optional()),
+    // Relógio dos lembretes (uma volta por minuto em cada instância). Padrão: ligado,
+    // menos em test (os testes chamam a volta com relógio e remetente próprios).
+    LEMBRETES_ATIVOS: z.preprocess(vazioEhAusente, booleano.optional()),
   })
   .superRefine((dados, ctx) => {
     if (dados.NODE_ENV !== "production") return;
@@ -160,6 +206,7 @@ export const env = {
   /** Em produção é sempre o do ambiente (o schema exige). */
   AUTH_SECRET: parsed.data.AUTH_SECRET ?? AUTH_SECRET_DE_DESENVOLVIMENTO,
   CORS_ORIGINS: parsed.data.CORS_ORIGINS ?? (isProd ? [] : ORIGENS_DE_DESENVOLVIMENTO),
+  LEMBRETES_ATIVOS: parsed.data.LEMBRETES_ATIVOS ?? parsed.data.NODE_ENV !== "test",
 };
 
 export type Env = typeof env;

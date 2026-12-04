@@ -6,8 +6,11 @@
 # As duas variáveis são obrigatórias: nem a URL de produção nem o caminho dos segredos
 # ficam no repositório.
 #
-# Segredos: nenhum aqui. O keystore e a senha ficam fora do repositório, na pasta
-# LIFELOGS_SEGREDOS (arquivos lifelogs-release.keystore e lifelogs-release.senha).
+# Segredos: nenhum aqui. Ficam fora do repositório, na pasta LIFELOGS_SEGREDOS:
+#   lifelogs-release.keystore e lifelogs-release.senha (assinatura);
+#   google-services.json (Firebase do app com.yjdutra.lifelogs, para o push FCM). O app.json
+#   aponta para apps/app/google-services.json (no .gitignore); o script o copia para lá só
+#   durante o prebuild e apaga no fim.
 # O APK sai em android/app/build/outputs/apk/release/app-release.apk.
 set -euo pipefail
 
@@ -15,6 +18,8 @@ APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SEGREDOS="${LIFELOGS_SEGREDOS:?defina LIFELOGS_SEGREDOS (pasta com o keystore e a senha)}"
 KEYSTORE="$SEGREDOS/lifelogs-release.keystore"
 SENHA_ARQ="$SEGREDOS/lifelogs-release.senha"
+GOOGLE_SERVICES="$SEGREDOS/google-services.json"
+PACOTE_ANDROID="com.yjdutra.lifelogs"
 ALIAS="lifelogs"
 
 export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:?defina EXPO_PUBLIC_API_URL (endereço da API embutido no APK)}"
@@ -27,6 +32,16 @@ export ORG_GRADLE_PROJECT_reactNativeArchitectures="${LIFELOGS_ABIS:-arm64-v8a}"
 for f in "$KEYSTORE" "$SENHA_ARQ"; do
   [ -f "$f" ] || { echo "Falta $f (defina LIFELOGS_SEGREDOS)." >&2; exit 1; }
 done
+if [ ! -f "$GOOGLE_SERVICES" ]; then
+  echo "Falta $GOOGLE_SERVICES." >&2
+  echo "Sem ele o APK não recebe push. No console do Firebase, adicione o app Android" >&2
+  echo "$PACOTE_ANDROID, baixe o google-services.json e ponha nessa pasta." >&2
+  exit 1
+fi
+grep -q "\"package_name\": *\"$PACOTE_ANDROID\"" "$GOOGLE_SERVICES" || {
+  echo "$GOOGLE_SERVICES não tem o app $PACOTE_ANDROID (baixe o do app certo no Firebase)." >&2
+  exit 1
+}
 
 cd "$APP"
 echo "› API embutida no APK: $EXPO_PUBLIC_API_URL"
@@ -36,7 +51,9 @@ echo "› API embutida no APK: $EXPO_PUBLIC_API_URL"
 # então o package.json volta como estava.
 PACOTE="$(mktemp)"
 cp package.json "$PACOTE"
-trap 'cp "$PACOTE" "$APP/package.json"; rm -f "$PACOTE"' EXIT
+# O google-services.json só existe em apps/app durante o prebuild (que o copia para android/app).
+trap 'cp "$PACOTE" "$APP/package.json"; rm -f "$PACOTE" "$APP/google-services.json"' EXIT
+cp "$GOOGLE_SERVICES" "$APP/google-services.json"
 npx expo prebuild --platform android --no-install
 cp "$PACOTE" package.json
 

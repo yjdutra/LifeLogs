@@ -14,6 +14,7 @@ export function item(p: Partial<ItemDeAgenda> = {}): ItemDeAgenda {
     duracaoMinutos: 60,
     duracaoDias: 1,
     recorrencia: null,
+    lembreteMinutosAntes: null,
     ...p,
   };
 }
@@ -23,6 +24,7 @@ export const excecao = (p: Partial<Excecao> & Pick<Excecao, "dataOriginal">): Ex
   movida: null,
   titulo: null,
   descricao: null,
+  lembrete: null,
   ...p,
 });
 

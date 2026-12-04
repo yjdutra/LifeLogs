@@ -2,7 +2,14 @@ import { createItemRequestSchema, itemSchema } from "@lifelogs/shared";
 import { z } from "zod";
 import { criarItem } from "../../dominio/agenda/index.js";
 import { validarSaida } from "../../lib/saida.js";
-import { dataSchema, horaSchema, regraDaRepeticao, repeticaoSchema, vinculosSchema } from "../entradas.js";
+import {
+  dataSchema,
+  horaSchema,
+  lembreteSchema,
+  regraDaRepeticao,
+  repeticaoSchema,
+  vinculosSchema,
+} from "../entradas.js";
 import { definirFerramenta, registrador } from "../ferramenta.js";
 import { linhaDoItem } from "../formato.js";
 
@@ -13,7 +20,8 @@ export const createActivity = definirFerramenta({
     "Cria uma atividade (algo a fazer no dia, hora opcional, sem duração). Atividade se registra com " +
     "complete_activity e pontua nos hábitos vinculados; passado o dia sem conclusão, fica \"faltou\". " +
     "repeat cria uma série (diária, dias da semana, a cada N semanas, mensal...); habits vincula " +
-    "hábitos com dificuldade (fácil 1, média 2, difícil 3 pontos). Marca: criado por IA. " +
+    "hábitos com dificuldade (fácil 1, média 2, difícil 3 pontos). reminderMinutesBefore manda push " +
+    "no celular do usuário N min antes (só com startTime). Marca: criado por IA. " +
     "Devolve o itemId e a primeira data.",
   entrada: {
     title: z.string().trim().min(1).max(200),
@@ -22,6 +30,7 @@ export const createActivity = definirFerramenta({
     description: z.string().max(10_000).optional(),
     repeat: repeticaoSchema.optional(),
     habits: vinculosSchema.optional(),
+    reminderMinutesBefore: lembreteSchema.optional(),
   },
   tipo: "escrita",
   async executar(ctx, a) {
@@ -32,6 +41,7 @@ export const createActivity = definirFerramenta({
       date: a.date,
       startTime: a.startTime ?? null,
       recurrence: a.repeat ? regraDaRepeticao(a.repeat) : null,
+      reminderMinutesBefore: a.reminderMinutesBefore ?? null,
       links: a.habits ?? [],
     });
     const item = validarSaida(itemSchema, await criarItem(ctx, entrada));

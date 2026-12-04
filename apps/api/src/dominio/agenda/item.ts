@@ -9,6 +9,21 @@ export const DURACAO_PADRAO_MINUTOS = 60;
 const MAX_DURACAO_UNICO = 31 * MINUTOS_NO_DIA;
 const MAX_DIAS_UNICO = 366;
 const MAX_TITULO = 200;
+/** Lembrete: de 0 (na hora) a um dia antes. */
+export const MAX_LEMBRETE_MINUTOS = MINUTOS_NO_DIA;
+
+/**
+ * O lembrete cabe neste horário? Só item (ou ocorrência) com hora tem lembrete, de 0 a
+ * 1440 minutos antes. Devolve o problema, ou null.
+ */
+export function problemaDoLembrete(minutos: number | null, horaInicio: number | null): string | null {
+  if (minutos === null) return null;
+  if (!Number.isInteger(minutos) || minutos < 0 || minutos > MAX_LEMBRETE_MINUTOS) {
+    return `O lembrete vai de 0 a ${MAX_LEMBRETE_MINUTOS} minutos antes.`;
+  }
+  if (horaInicio === null) return "Lembrete só vale para item com hora. Defina a hora ou tire o lembrete.";
+  return null;
+}
 
 /**
  * Ajusta o horário à forma do tipo, sem inventar nada além do padrão de duração:
@@ -33,6 +48,8 @@ export function problemasDoItem(item: Omit<ItemDeAgenda, "id">): string[] {
   if (item.titulo.length > MAX_TITULO) problemas.push(`O título tem até ${MAX_TITULO} caracteres.`);
   if (!ehDataCivil(item.data)) problemas.push("A data é inválida.");
   if (!ehHora(item.horaInicio)) problemas.push("A hora vai de 00:00 a 23:59.");
+  const lembrete = problemaDoLembrete(item.lembreteMinutosAntes, item.horaInicio);
+  if (lembrete) problemas.push(lembrete);
 
   if (item.tipo === "atividade") {
     if (item.duracaoMinutos !== null) problemas.push("Atividade não tem duração.");

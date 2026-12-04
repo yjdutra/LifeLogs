@@ -54,6 +54,13 @@ export interface ItemDeAgenda extends Horario {
   descricao: string;
   /** Nulo: item único. */
   recorrencia: RegraDeRecorrencia | null;
+  /** Lembrete N minutos antes do início (0 = na hora). Nulo: sem. Só com hora. */
+  lembreteMinutosAntes: number | null;
+}
+
+/** Lembrete só de uma ocorrência: `minutos` nulo = esta ocorrência não avisa. */
+export interface LembreteProprio {
+  minutos: number | null;
 }
 
 /** Ocorrência de série fora da regra. `dataOriginal` é a identidade e nunca muda. */
@@ -64,6 +71,8 @@ export interface Excecao {
   movida: { data: DataCivil; horaInicio: number | null; duracaoMinutos: number | null } | null;
   titulo: string | null;
   descricao: string | null;
+  /** Lembrete só desta ocorrência ("só esta"). Nulo = o da série. */
+  lembrete: LembreteProprio | null;
 }
 
 export type ResultadoDaOcorrencia = "concluida" | "fui" | "naoFui";
@@ -96,4 +105,6 @@ export interface Ocorrencia {
   descricao: string;
   recorrente: boolean;
   movida: boolean;
+  /** Lembrete desta ocorrência (o próprio ou o da série); nulo sem hora ou sem lembrete. */
+  lembreteMinutosAntes: number | null;
 }

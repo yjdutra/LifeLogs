@@ -81,11 +81,23 @@ function horarioDoItem(i: Item): string {
   return `${i.startTime}–${somarMinutos(i.startTime, i.durationMinutes)}`;
 }
 
+/** `lembrete 10 min antes` · `lembrete na hora`; nulo sem lembrete. */
+export function lembrete(minutos: number | null): string | null {
+  if (minutos === null) return null;
+  return minutos === 0 ? "lembrete na hora" : `lembrete ${minutos} min antes`;
+}
+
+const comLembrete = (minutos: number | null): string => {
+  const texto = lembrete(minutos);
+  return texto ? ` · ${texto}` : "";
+};
+
 /** Uma linha do item (a série inteira). */
 export function linhaDoItem(i: Item): string {
   return (
     `${tipoDoItem(i.type)} "${i.title}" · itemId=${i.id} · ${i.recurrence ? "começa" : "em"} ${dia(i.date)} · ` +
-    `${horarioDoItem(i)} · ${recorrencia(i.recurrence)} · hábitos: ${vinculos(i.links)}` +
+    `${horarioDoItem(i)}${comLembrete(i.reminderMinutesBefore)} · ${recorrencia(i.recurrence)} · ` +
+    `hábitos: ${vinculos(i.links)}` +
     (i.createdByAi ? " · criado por IA" : "")
   );
 }
@@ -119,6 +131,7 @@ export function linhaDaOcorrencia(o: Occurrence): string {
     `- ${horarioDaOcorrencia(o)} · ${tipoDoItem(o.type)} "${o.title}" · ${statusDaOcorrencia(o)}` +
     (o.recordedByAi ? " por IA" : "") +
     ` · itemId=${o.itemId} · date=${o.originalDate}${movida}` +
+    comLembrete(o.reminderMinutesBefore) +
     (o.recurring ? ` · série (${recorrencia(o.recurrence)})` : "") +
     ` · hábitos: ${vinculos(o.links)}` +
     (o.createdByAi ? " · criado por IA" : "")
